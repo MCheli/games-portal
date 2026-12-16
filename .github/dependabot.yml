@@ -1,0 +1,39 @@
+# Weekly dependency updates. Base-image bumps (docker) pair with the Friday fresh-base rebuild in CI.
+version: 2
+updates:
+  - package-ecosystem: docker
+    directories:
+      - "/"
+    schedule:
+      interval: weekly
+    ignore:
+      # A Python minor bump changes the wheels the lockfile resolved; do those by hand.
+      - dependency-name: python
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]
+
+  # backend/uv.lock is the pinned lockfile (ranges in pyproject.toml).
+  - package-ecosystem: uv
+    directories:
+      - "/backend"
+    schedule:
+      interval: weekly
+    groups:
+      minor-and-patch:
+        update-types: ["minor", "patch"]
+
+  - package-ecosystem: npm
+    directories:
+      - "/frontend"
+    schedule:
+      interval: weekly
+    groups:
+      minor-and-patch:
+        update-types: ["minor", "patch"]

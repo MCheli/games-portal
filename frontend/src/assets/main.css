@@ -1,0 +1,30 @@
+@import 'tailwindcss';
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    @apply bg-slate-100 text-slate-900 antialiased;
+    padding-left: env(safe-area-inset-left);
+    padding-right: env(safe-area-inset-right);
+  }
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+  button:focus-visible,
+  a:focus-visible,
+  input:focus-visible {
+    @apply outline-hidden ring-2 ring-emerald-500 ring-offset-2;
+  }
+}
+
+@media (pointer: coarse) {
+  /* iOS zooms into any field under 16px when it is focused. */
+  input {
+    font-size: max(16px, 1em);
+  }
+}

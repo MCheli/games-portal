@@ -1,0 +1,28 @@
+# Local Postgres for development (:5434) and the throwaway test database (:5433).
+services:
+  db:
+    image: postgres:18.7
+    environment:
+      POSTGRES_USER: games
+      POSTGRES_PASSWORD: changeme
+      POSTGRES_DB: games
+    ports: ["127.0.0.1:5434:5432"]
+    volumes: [games-db:/var/lib/postgresql]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "games"]
+      interval: 3s
+      retries: 20
+  db-test:
+    image: postgres:18.7
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: games_test
+    ports: ["127.0.0.1:5433:5432"]
+    tmpfs: [/var/lib/postgresql]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres"]
+      interval: 3s
+      retries: 20
+volumes:
+  games-db:

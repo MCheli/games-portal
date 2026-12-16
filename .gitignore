@@ -1,0 +1,29 @@
+# Env
+.env
+.env.local
+.env.*.local
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+.ruff_cache/
+
+# Node
+node_modules/
+dist/
+.vite/
+*.log
+.eslintcache
+coverage/
+
+# Editors / OS
+.DS_Store
+.idea/
+.vscode/
+*.swp
