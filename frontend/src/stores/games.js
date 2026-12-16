@@ -21,6 +21,9 @@ export const useGamesStore = defineStore('games', {
         const updated = await api.post(`/games/${encodeURIComponent(slug)}/actions`, body)
         this.games = this.games.map((g) => (g.slug === slug ? updated : g))
         this.error = ''
+        // The reconciler scales right after the change; read the Deployment again shortly so
+        // the card shows Starting/Stopping without waiting for the next 15-second poll.
+        setTimeout(() => this.refresh(), 2500)
       } catch (e) {
         this.error = e.message
       } finally {
