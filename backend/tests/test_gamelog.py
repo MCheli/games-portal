@@ -20,7 +20,7 @@ ARK_BOOT = "\n".join(
         "493200K .......... .......... .......... .......... .......... 99% 30.1M 0s",
         "2026-12-17 11:23:47 (52.6 MB/s) - '/tmp/GE-Proton10-17.tar.gz' saved [512176796/512176796]",
         "Download finished, comparing checksums...",
-        "Start parameters: TheIsland_WP?listen?Port=7777?RCONPort=11520?RCONEnabled=True "
+        "Start parameters: TheIsland_WP?listen?Port=7777?RCONPort=40404?RCONEnabled=True "
         "-WinLiveMaxPlayers=20 -PublicIPForEpic=203.0.113.66 ",
         "Starting the ARK: Survival Ascended dedicated server...",
         "fsync: up and running.",
@@ -60,7 +60,7 @@ def test_ark_boot_is_cleaned_and_rcon_and_ip_never_shown():
     text = "\n".join(lines)
     assert lines[0] == "… downloading (99%)"  # progress bars collapse into one line
     assert "Starting the ARK: Survival Ascended dedicated server..." in lines
-    assert "RCON" not in text and "11520" not in text and "203.0.113.66" not in text
+    assert "RCON" not in text and "40404" not in text and "203.0.113.66" not in text
     assert "Start parameters" not in text
 
 
