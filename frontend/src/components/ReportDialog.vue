@@ -59,7 +59,7 @@ defineExpose({ open })
     <form class="space-y-4 p-5" @submit.prevent="submit">
       <div class="flex items-start justify-between gap-3">
         <h2 id="report-title" class="neon-title text-sm">REPORT AN ISSUE</h2>
-        <button type="button" class="link-btn" aria-label="Close" @click="close">✕</button>
+        <button type="button" class="link-btn" aria-label="Close" @click="close">X</button>
       </div>
 
       <template v-if="!done">
