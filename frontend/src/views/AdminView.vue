@@ -105,22 +105,22 @@ const when = (iso) =>
 
 onMounted(load)
 
-const input = 'mt-1 w-full rounded-md border border-slate-300 px-2 py-1.5 text-sm'
-const label = 'block text-xs font-semibold uppercase tracking-wide text-slate-500'
+const input = 'field'
+const label = 'block label-pixel'
 </script>
 
 <template>
   <TopBar />
   <main class="mx-auto max-w-3xl space-y-6 px-4 py-5">
-    <p v-if="error" class="rounded-lg bg-rose-50 p-3 text-sm text-rose-800">{{ error }}</p>
-    <p v-if="saved" class="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800">{{ saved }}</p>
+    <p v-if="error" class="notice notice--error">{{ error }}</p>
+    <p v-if="saved" class="notice notice--ok">{{ saved }}</p>
 
     <section>
       <div class="mb-3 flex items-center justify-between">
-        <h1 class="text-xl font-bold">Games</h1>
+        <h1 class="neon-title text-sm">Games</h1>
         <button
           type="button"
-          class="rounded-lg bg-slate-900 px-3 py-2 text-sm font-semibold text-white"
+          class="arcade-btn arcade-btn--cyan arcade-btn--sm"
           @click="showAdd = !showAdd"
         >
           {{ showAdd ? 'Cancel' : 'Add a game' }}
@@ -129,7 +129,7 @@ const label = 'block text-xs font-semibold uppercase tracking-wide text-slate-50
 
       <form
         v-if="showAdd"
-        class="mb-4 grid gap-3 rounded-2xl bg-white p-4 ring-1 ring-slate-200 sm:grid-cols-2"
+        class="mb-4 grid gap-3 panel p-4 sm:grid-cols-2"
         @submit.prevent="addGame"
       >
         <label :class="label"
@@ -162,13 +162,13 @@ const label = 'block text-xs font-semibold uppercase tracking-wide text-slate-50
             :class="input"
           ></textarea>
         </label>
-        <p class="text-xs text-slate-500 sm:col-span-2">
+        <p class="text-xs text-muted sm:col-span-2">
           The portal also needs a Role in the game's namespace that lets it read and scale this
           Deployment (see the README).
         </p>
         <button
           type="submit"
-          class="rounded-lg bg-emerald-600 px-3 py-2 text-sm font-semibold text-white sm:col-span-2"
+          class="arcade-btn sm:col-span-2"
         >
           Add game
         </button>
@@ -178,11 +178,11 @@ const label = 'block text-xs font-semibold uppercase tracking-wide text-slate-50
         <form
           v-for="g in games"
           :key="g.slug"
-          class="grid gap-3 rounded-2xl bg-white p-4 ring-1 ring-slate-200 sm:grid-cols-2"
+          class="grid gap-3 panel p-4 sm:grid-cols-2"
           @submit.prevent="saveGame(g.slug)"
         >
-          <h2 class="font-semibold sm:col-span-2">
-            {{ g.display_name }} <span class="font-normal text-slate-500">· {{ g.slug }}</span>
+          <h2 class="pixel text-xs text-white sm:col-span-2">
+            {{ g.display_name }} <span class="font-normal text-muted">· {{ g.slug }}</span>
           </h2>
           <template v-if="drafts[g.slug]">
             <label :class="label"
@@ -214,7 +214,7 @@ const label = 'block text-xs font-semibold uppercase tracking-wide text-slate-50
             </label>
             <button
               type="submit"
-              class="rounded-lg bg-emerald-600 px-3 py-2 text-sm font-semibold text-white sm:col-span-2"
+              class="arcade-btn sm:col-span-2"
             >
               Save
             </button>
@@ -224,33 +224,33 @@ const label = 'block text-xs font-semibold uppercase tracking-wide text-slate-50
     </section>
 
     <section>
-      <h2 class="mb-2 text-lg font-bold">People who have signed in</h2>
-      <ul class="divide-y divide-slate-100 rounded-2xl bg-white ring-1 ring-slate-200">
+      <h2 class="pixel mb-3 text-xs text-neon-cyan">People who have signed in</h2>
+      <ul class="panel divide-y divide-line">
         <li v-for="u in users" :key="u.email" class="flex flex-wrap gap-x-3 px-4 py-2 text-sm">
           <span class="font-medium">{{ u.email }}</span>
-          <span class="text-slate-500">{{ u.name }}</span>
-          <span class="ml-auto text-slate-400">last {{ when(u.last_login_at) }}</span>
+          <span class="text-muted">{{ u.name }}</span>
+          <span class="ml-auto text-muted">last {{ when(u.last_login_at) }}</span>
         </li>
-        <li v-if="!users.length" class="px-4 py-2 text-sm text-slate-500">Nobody yet.</li>
+        <li v-if="!users.length" class="px-4 py-2 text-sm text-muted">Nobody yet.</li>
       </ul>
     </section>
 
     <section>
-      <h2 class="mb-2 text-lg font-bold">Audit log</h2>
-      <ul class="divide-y divide-slate-100 rounded-2xl bg-white ring-1 ring-slate-200">
+      <h2 class="pixel mb-3 text-xs text-neon-cyan">Audit log</h2>
+      <ul class="panel divide-y divide-line">
         <li v-for="a in audit" :key="a.id" class="px-4 py-2 text-sm">
           <div class="flex flex-wrap gap-x-2">
-            <span class="text-slate-400">{{ when(a.at) }}</span>
+            <span class="text-muted">{{ when(a.at) }}</span>
             <span class="font-medium">{{ a.actor }}</span>
             <span>{{ a.action.replaceAll('_', ' ') }}</span>
-            <span v-if="a.game" class="text-slate-600">· {{ a.game }}</span>
+            <span v-if="a.game" class="text-muted">· {{ a.game }}</span>
           </div>
-          <div v-if="a.from || a.to" class="text-slate-600">
+          <div v-if="a.from || a.to" class="text-muted">
             {{ a.from ?? '—' }} → {{ a.to ?? '—' }}
           </div>
-          <div v-if="a.detail" class="text-xs text-slate-500">{{ a.detail }}</div>
+          <div v-if="a.detail" class="text-xs text-muted">{{ a.detail }}</div>
         </li>
-        <li v-if="!audit.length" class="px-4 py-2 text-sm text-slate-500">No entries.</li>
+        <li v-if="!audit.length" class="px-4 py-2 text-sm text-muted">No entries.</li>
       </ul>
     </section>
   </main>

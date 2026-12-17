@@ -1,7 +1,7 @@
 <template>
-  <main class="mx-auto max-w-2xl px-6 py-10 text-slate-800">
-    <h1 class="text-2xl font-bold">Privacy policy</h1>
-    <p class="mt-1 text-sm text-slate-500">Mark's Games (games.markcheli.com). Last updated 17 December 2026.</p>
+  <main class="mx-auto max-w-2xl px-6 py-10 text-text">
+    <h1 class="neon-title text-lg">Privacy policy</h1>
+    <p class="mt-1 text-sm text-muted">Mark's Games (games.markcheli.com). Last updated 17 December 2026.</p>
 
     <div class="mt-6 space-y-4 leading-relaxed">
       <p>
@@ -9,14 +9,14 @@
         game servers on and off.
       </p>
 
-      <h2 class="pt-2 text-lg font-semibold">What it gets from Google</h2>
+      <h2 class="pixel pt-4 text-xs text-neon-cyan">What it gets from Google</h2>
       <p>
         When you sign in with Google, the site receives your name, email address, profile picture
         and Google account ID. It uses only your email address to decide which games you may
         manage. It does not keep your profile picture.
       </p>
 
-      <h2 class="pt-2 text-lg font-semibold">What it keeps</h2>
+      <h2 class="pixel pt-4 text-xs text-neon-cyan">What it keeps</h2>
       <ul class="list-disc space-y-1 pl-6">
         <li>
           Your email address, your name, your Google account ID, and when you first and last
@@ -40,17 +40,17 @@
         secure while it happens. There are no ads, trackers or analytics.
       </p>
 
-      <h2 class="pt-2 text-lg font-semibold">Who sees it</h2>
+      <h2 class="pixel pt-4 text-xs text-neon-cyan">Who sees it</h2>
       <p>
         Only Mark. The data lives on Mark's own server and in his backups. Nothing is sold or
         shared with anyone.
       </p>
 
-      <h2 class="pt-2 text-lg font-semibold">Removing your data</h2>
+      <h2 class="pixel pt-4 text-xs text-neon-cyan">Removing your data</h2>
       <p>Ask Mark and he will remove your data.</p>
     </div>
 
-    <RouterLink to="/" class="mt-8 inline-block text-sm text-slate-600 underline hover:text-slate-900">
+    <RouterLink to="/" class="mt-8 inline-block text-sm text-muted underline hover:text-neon-cyan">
       Back to the games
     </RouterLink>
   </main>
