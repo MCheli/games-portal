@@ -72,6 +72,14 @@ def kube():
     logview.reset()
     games_router.LOG_LIMIT_PER_USER.reset()
     games_router.LOG_LIMIT_GLOBAL.reset()
+    from app.routers import reports as reports_router
+
+    for limiter in (
+        reports_router.REPORT_LIMIT_HOUR,
+        reports_router.REPORT_LIMIT_DAY,
+        reports_router.REPORT_LIMIT_GLOBAL,
+    ):
+        limiter.reset()
     yield fake
     kube_module.set_kube(None)
 

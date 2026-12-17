@@ -16,7 +16,7 @@ from starlette.middleware.sessions import SessionMiddleware
 from app.config import check_production_settings, settings
 from app.core.headers import SecurityHeadersMiddleware
 from app.db.session import AsyncSessionLocal, engine
-from app.routers import admin, auth, games, health
+from app.routers import admin, auth, games, health, reports
 from app.services import reconciler
 from app.services.kube import get_kube
 
@@ -93,6 +93,7 @@ app.include_router(health.router, prefix="/api", tags=["health"])
 app.include_router(auth.router, prefix="/api/auth", tags=["auth"])
 app.include_router(games.router, prefix="/api", tags=["games"])
 app.include_router(admin.router, prefix="/api/admin", tags=["admin"])
+app.include_router(reports.router, prefix="/api", tags=["reports"])
 
 
 # The built frontend (copied to /app/static by the Dockerfile; GAMES_STATIC_DIR in dev).

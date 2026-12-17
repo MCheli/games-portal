@@ -70,6 +70,27 @@ class Settings(BaseSettings):
     # scaled to 0 (Minecraft saves for up to 90 s on stop; ARK saves first too).
     STOP_GRACE_MINUTES: int = 5
 
+    # The site's own address, for links in emails (the investigate button).
+    PUBLIC_URL: str = "http://localhost:5173"
+
+    # Issue reports (app/services/reports.py). Email goes out over SMTP with TLS (port 465,
+    # implicit TLS; 587 uses STARTTLS). Unset host or password: reports are still stored and
+    # shown to super admins, just not emailed.
+    REPORT_EMAIL_TO: str = ""
+    SMTP_HOST: str = ""
+    SMTP_PORT: int = 465
+    SMTP_USERNAME: str = ""
+    SMTP_PASSWORD: str = ""
+    SMTP_FROM: str = ""
+    SMTP_TIMEOUT_SECONDS: float = 15.0
+    # The "Investigate with an agent" link: signed, single use, expires after this long.
+    INVESTIGATE_TOKEN_HOURS: int = 72
+    # Where a confirmed investigation is sent (a fixed-purpose route on the Session dispatch
+    # bus) and its bearer token. Unset: the confirm page records the request and shows the
+    # brief for Mark to start by hand.
+    DISPATCH_URL: str = ""
+    DISPATCH_TOKEN: str = ""
+
     @field_validator("ENABLE_DOCS", "GOOGLE_REDIRECT_URI", mode="before")
     @classmethod
     def _empty_to_none(cls, v):
@@ -82,6 +103,14 @@ class Settings(BaseSettings):
     @property
     def super_admins(self) -> frozenset[str]:
         return frozenset(e.strip().lower() for e in self.SUPER_ADMINS.split(",") if e.strip())
+
+    @property
+    def email_configured(self) -> bool:
+        return bool(self.SMTP_HOST and self.SMTP_PASSWORD and self.REPORT_EMAIL_TO)
+
+    @property
+    def dispatch_configured(self) -> bool:
+        return bool(self.DISPATCH_URL and self.DISPATCH_TOKEN)
 
     @property
     def is_production(self) -> bool:

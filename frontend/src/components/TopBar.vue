@@ -1,9 +1,12 @@
 <script setup>
+import { ref } from 'vue'
 import { useRouter } from 'vue-router'
+import ReportDialog from '@/components/ReportDialog.vue'
 import { useSessionStore } from '@/stores/session'
 
 const session = useSessionStore()
 const router = useRouter()
+const report = ref(null)
 
 async function logout() {
   await session.logout()
@@ -36,12 +39,15 @@ async function logout() {
       >
       <button
         type="button"
-        class="link-btn"
-        :class="session.user?.email ? 'sm:ml-0 ml-auto' : 'ml-auto'"
-        @click="logout"
+        class="link-btn text-neon-pink"
+        :class="session.user?.email ? 'ml-auto sm:ml-0' : 'ml-auto'"
+        data-test="report-open"
+        @click="report.open()"
       >
-        Sign out
+        <span class="sm:hidden">Report</span><span class="hidden sm:inline">Report an issue</span>
       </button>
+      <button type="button" class="link-btn" @click="logout">Sign out</button>
     </div>
+    <ReportDialog ref="report" />
   </header>
 </template>

@@ -37,4 +37,23 @@ describe('router', () => {
     await router.push('/')
     expect(router.currentRoute.value.name).toBe('login')
   })
+
+  it('brings Mark back to the investigate link after he signs in', async () => {
+    sessionStorage.clear()
+    const out = makeRouter(null)
+    await out.router.push('/investigate?token=abc')
+    expect(out.router.currentRoute.value.name).toBe('login')
+
+    const { router } = makeRouter({ email: 'mark@example.com', is_super_admin: true })
+    await router.push('/')
+    expect(router.currentRoute.value.fullPath).toBe('/investigate?token=abc')
+    expect(sessionStorage.getItem('games.afterLogin')).toBeNull()
+  })
+
+  it('keeps friends away from the investigate page', async () => {
+    sessionStorage.clear()
+    const { router } = makeRouter({ email: 'f@example.com', is_super_admin: false })
+    await router.push('/investigate?token=abc')
+    expect(router.currentRoute.value.name).toBe('home')
+  })
 })
