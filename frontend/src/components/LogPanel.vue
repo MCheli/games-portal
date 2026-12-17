@@ -122,15 +122,15 @@ onUnmounted(() => {
       @click="toggle"
     >
       <span>{{ open ? 'Hide server log' : 'Show server log' }}</span>
-      <span aria-hidden="true">{{ open ? '▾' : '▸' }}</span>
+      <span aria-hidden="true">{{ open ? '[-]' : '[+]' }}</span>
     </button>
 
     <div v-if="open" class="overflow-hidden rounded-lg border-2 border-neon-lime/50 bg-black">
       <div
         class="flex items-center justify-between border-b border-neon-lime/30 px-3 py-1.5 text-[0.625rem]"
       >
-        <span class="pixel text-neon-lime"
-          ><span class="blink" aria-hidden="true">●</span> LIVE</span
+        <span class="pixel flex items-center gap-2 text-neon-lime is-running"
+          ><span class="led blink" aria-hidden="true"></span>LIVE</span
         >
         <span class="crt text-base text-neon-lime/80">last {{ data?.lines.length ?? 0 }} lines</span>
       </div>
