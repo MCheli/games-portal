@@ -51,6 +51,7 @@ class PodInfo:
     waiting_reason: str | None = None  # e.g. ContainerCreating, CrashLoopBackOff
     last_exit_code: int | None = None  # the previous run's exit code, after a restart
     last_exit_reason: str | None = None  # e.g. Error, OOMKilled
+    ready_since: datetime | None = None  # when the pod last became Ready (game port open)
 
 
 # The log tail read from the cluster: enough lines to find the phase markers, capped in bytes
@@ -87,6 +88,8 @@ def _pod_info(pod) -> PodInfo:
         if cs is not None and cs.last_state is not None and cs.last_state.terminated
         else None
     )
+    conditions = (pod.status.conditions or []) if pod.status else []
+    ready_cond = next((c for c in conditions if c.type == "Ready" and c.status == "True"), None)
     return PodInfo(
         name=pod.metadata.name,
         container=container,
@@ -98,6 +101,7 @@ def _pod_info(pod) -> PodInfo:
         waiting_reason=waiting.reason if waiting is not None else None,
         last_exit_code=last.exit_code if last is not None else None,
         last_exit_reason=last.reason if last is not None else None,
+        ready_since=ready_cond.last_transition_time if ready_cond is not None else None,
     )
 
 

@@ -160,6 +160,25 @@ def pod(**kw) -> PodInfo:
             ),
             gamelog.READY,
         ),
+        # ARK: port open for 2+ minutes (its log never says "started"): ready.
+        (
+            dict(
+                deployment_phase="running",
+                wants_running=True,
+                pod=pod(ready=True, ready_since=NOW - timedelta(minutes=2)),
+                marker="loading_world",
+            ),
+            gamelog.READY,
+        ),
+        (
+            dict(
+                deployment_phase="running",
+                wants_running=True,
+                pod=pod(ready=True, ready_since=NOW - timedelta(seconds=60)),
+                marker="loading_world",
+            ),
+            gamelog.LOADING,
+        ),
         # Long past its start time with the port open: ready even if the line scrolled away.
         (
             dict(
