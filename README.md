@@ -1,73 +1,101 @@
-# Games portal (games.markcheli.com)
+# Games portal
 
-A small website where Mark and invited friends sign in with Google and turn the game servers
-on the R630 (ARK: Survival Ascended, Minecraft, more later) on and off, so a game that nobody
-is playing doesn't hold 12 GB of RAM and a CPU core all day.
+**[games.markcheli.com](https://games.markcheli.com)**: a small self-hosted web app that lets my
+friends turn the game servers in my homelab on and off themselves. They sign in with Google,
+press a button, and the server is up a few minutes later.
 
-- **Who sees what.** Anyone with a verified Google account can sign in. Super admins (emails in
-  `GAMES_SUPER_ADMINS`) see and manage every game, add games, edit each game's list of manager
-  emails, and read the audit log. A manager of a game (their email is on its list) sees that
-  game and can use every button, "always on" included. Everyone else sees an "ask Mark for
-  access" page.
-- **Buttons.** Turn on for 6 hours, 1 day, 3 days or a custom number of hours; extend a running
-  window; keep it always on; turn it off after a set time; turn it off now.
-- **No game-state detection.** The portal only scales the game's Deployment between 0 and 1
-  replicas and shows what the Deployment reports: Off, Starting, Running or Stopping.
-- **Reconciler.** A loop in the app (every 60 s, and right away after any button) ends expired
-  windows and scales each Deployment to match. All state is in Postgres, so it is idempotent
-  and survives restarts; a timer that ran out while the portal was down is enforced on the
-  first pass. Every scale (and every button press, admin edit and expired window) goes to the
-  audit log.
-- **Privacy policy.** `/privacy` is open to everyone, signed in or not (the Google consent
-  screen links to it), and every page's footer links to it. Keep it in step with what the
-  `users`, `game_managers`, `desired_states` and `audit_log` tables and the access log keep.
-- **Look.** A retro arcade theme (Dec 17 2026): neon cabinets coloured by status, pulsing
-  status LEDs, a CRT "power on" when a game starts, scanlines, and an attract-mode sign-in page.
-  Pure CSS (`frontend/src/assets/main.css`); every animation stops under
-  `prefers-reduced-motion`. Fonts are self-hosted from `@fontsource/press-start-2p` and
-  `@fontsource/vt323` (SIL Open Font License 1.1; the licence texts ship at `/fonts/`).
-  No game art, logos or characters: game names are plain text.
-- **How to join.** Each game card shows a "How to join" panel to the game's managers (and
-  super admins) only: the join address with a copy button, the port, and numbered steps. Both
-  come from the admin page: the join address (`connect_info`, `host:port`) and the steps
-  (`join_steps`, one per line, with `{address}`, `{host}` and `{port}` filled in). Migration
-  0002 prefilled ARK (`ark.markcheli.com:7777`, session "Cheli's Ark Server", password from
-  Mark) and Minecraft Java (`minecraft.markcheli.com:25565`), checked against Cloudflare DNS
-  (DNS-only records), the UniFi port forwards and the k3s hostPorts on Dec 17 2026. The
-  public `/api/status` never includes them.
-- **Server log.** Each card shows the game's phase in plain words (starting, downloading
-  updates, loading the world, ready to join, saving and stopping, stopped, crashed) and a "Show
-  server log" terminal with the last 100 lines, refreshed every 4 s while open. Managers of
-  that game and super admins only (`GET /api/games/<slug>/logs`, 60 requests a minute per
-  user and 300 overall, a 3 s cache per game). Lines are filtered on the server
-  (`app/services/gamelog.py`): anything mentioning passwords, tokens, secrets, RCON, admin or
-  console commands, and ARK's start parameters is dropped; IP addresses, emails, player
-  UUIDs and token-like strings are redacted; download progress bars collapse to one line.
-  The page shows every line as plain text.
-- **Report an issue.** Any signed-in user can send a short report (10 to 2,000 characters,
-  optionally about one of their games): 3 an hour and 10 a day per person, 20 an hour overall.
-  It is stored (`issue_reports`), listed on the admin page, and emailed to
-  `GAMES_REPORT_EMAIL_TO` over SMTP (plain text and simple HTML; subject "Games portal issue:
-  ..."; the report quoted and escaped as untrusted text) with an **Investigate with an agent**
-  button. That button opens `/investigate?token=...`: a token signed with the app's secret for
-  that one purpose, naming one report and its one-time nonce, valid for
-  `GAMES_INVESTIGATE_TOKEN_HOURS` (72). The page needs a super admin's own session and only
-  reads; starting the investigation is a POST with a CSRF token bound to that admin and that
-  report, a same-origin check, and an atomic single use. A friend who has the link can do
-  nothing with it. The portal then asks the Session dispatch bus (`GAMES_DISPATCH_URL`,
-  bearer `GAMES_DISPATCH_TOKEN`) for a look-only investigation whose brief fences the report as
-  untrusted data; while those aren't set, the confirm is recorded and the brief is shown for
-  Mark to start by hand.
-- **Monitoring.** `/api/status/<slug>` answers 200 when the game is where it should be (or on its
-  way) and 503 otherwise, for Uptime Kuma.
+![The sign-in page](docs/signin.png)
 
-The stack is the house pattern of the Tasks app and cookbook: FastAPI with Authlib Google
-OAuth, JWT session cookies, SQLAlchemy + Alembic on Postgres, uv; Vue 3 + Vite + Pinia +
-Tailwind 4 with pnpm; one container serving `/api` and the built frontend.
+## Why
+
+The game servers (ARK: Survival Ascended, Minecraft, more later) run on a Dell R630 in my
+basement. ARK alone holds around 12 GB of RAM and a CPU core while nobody is playing. Before
+this app, a friend had to message me and wait for me to start a server. Now they start it
+themselves for as long as they need, and it turns itself off afterwards.
+
+## What it does
+
+- **Google sign-in, per-game access.** Anyone with a verified Google account can sign in, but
+  they only see the games whose manager list includes their email. Super admins manage every
+  game, edit the manager lists, and read the audit log. Everyone else is asked to request
+  access.
+- **Timers and always-on.** Turn a game on for 6 hours, 1 day, 3 days or a custom number of
+  hours; extend a running window; keep it always on; turn it off after a set time; or turn it
+  off now.
+- **A reconciler, not a script.** A loop in the app runs every 60 s, and right away after any
+  button press. It ends expired windows and scales each game's Deployment to match. Desired
+  state lives in Postgres as a history, so the loop is idempotent and survives restarts: a
+  timer that runs out while the portal is down is enforced on the first pass. A Postgres
+  advisory lock keeps the passes from overlapping, and every scale, button press and admin
+  edit is written to the audit log.
+- **Status you can read.** Each game card shows a live phase in plain words: starting,
+  downloading updates, loading the world, ready to join, saving and stopping, stopped,
+  crashed. It is worked out from the Deployment, the pod's status and markers in the real
+  server logs. A "Show server log" terminal tails the last 100 lines.
+- **How to join.** Managers see a panel on each game with the join address, a copy button and
+  numbered steps, all editable on the admin page. The public status endpoint never includes
+  them.
+- **Report an issue.** Any signed-in user can send a short, rate-limited report. It is stored,
+  listed on the admin page and emailed to the admin, with an "Investigate with an agent" link
+  (see below).
+- **Monitoring.** `/api/status/<slug>` answers 200 when a game is where it should be, or on its
+  way there, and 503 otherwise, for Uptime Kuma.
+- **Look.** A retro arcade theme in pure CSS: neon cabinets coloured by status, pulsing LEDs, a
+  CRT "power on" when a game starts, and an attract-mode sign-in page. Every animation stops
+  under `prefers-reduced-motion`. The fonts (Press Start 2P, VT323) are self-hosted under the
+  SIL Open Font License. There is no game art, and game names are plain text.
+
+## Architecture
+
+```
+ Browser ──HTTPS──▶ nginx edge ──▶ games-portal (one container)
+                                   ├─ Vue 3 SPA (Vite, Pinia, Tailwind 4)
+                                   ├─ FastAPI /api (Authlib Google OAuth, JWT cookie)
+                                   ├─ reconciler loop ──▶ Kubernetes API: deployments/scale 0↔1
+                                   └─ SQLAlchemy + Alembic ──▶ Postgres (state, audit, reports)
+```
+
+- **Backend:** Python 3.11, FastAPI, Authlib (Google OpenID Connect, scopes `openid email
+  profile` only), JWT session cookies (`__Host-` cookie in production, revocable through a
+  per-user session version), SQLAlchemy 2 async with asyncpg, Alembic, uv.
+- **Frontend:** Vue 3, Vite, Pinia, Tailwind CSS 4, pnpm, Vitest.
+- **Runtime:** one image (`ghcr.io/mcheli/games-portal`) serves `/api` and the built frontend.
+  It runs migrations, then uvicorn as a non-root user.
+- **Platform:** k3s on the R630, deployed GitOps-style with Argo CD. CI builds and pushes
+  `:latest` and `:<sha>` from `main`, and Argo CD Image Updater rolls it out. Secrets
+  (Google client, SMTP, JWT key, admin list) come from an External Secrets-managed Secret,
+  never from this repo.
+- **Least-privilege scaling.** The portal's ServiceAccount has a Role in each game's
+  namespace. The Role is pinned by `resourceNames` to that game's Deployment and allows only
+  `get` and `scale`, plus `list pods` and `get pods/log` for the log panel. It never execs,
+  attaches or reads Secrets. On top of RBAC, a **ValidatingAdmissionPolicy** (CEL) rejects any
+  request from the portal's ServiceAccount that isn't a `scale` with replicas 0 or 1. Even a
+  compromised portal can't change a game's image, command or size. The client refuses any
+  other value too, and each game's Argo CD app ignores `spec.replicas`.
+- **Log filtering.** Server logs are filtered on the server before they reach the browser
+  (`backend/app/services/gamelog.py`). Lines that mention passwords, tokens, secrets, RCON,
+  admin or console commands, or the server's start parameters are dropped. IP addresses
+  (validated with `ipaddress`), emails, player UUIDs and token-like strings are redacted.
+  ANSI codes are stripped and download progress bars collapse to one line. The browser
+  renders the lines as plain text. The endpoint is rate-limited and cached per game.
+- **Report flow with signed one-time links.** The emailed "Investigate with an agent" link
+  carries an `itsdangerous` token. The token is signed with the app secret and a purpose
+  salt, names one report and its random nonce, and expires after 72 h. The page it opens
+  needs a super admin's own session and only reads. Starting an investigation is a POST with
+  a CSRF token bound to that admin, report and nonce, plus an Origin check and an atomic
+  single use (`UPDATE … WHERE investigated_at IS NULL`). Someone who gets hold of the link
+  can do nothing with it. The investigation brief fences the friend's text as untrusted data,
+  so it can't close the fence and issue instructions.
+- **Privacy.** `/privacy` is public and says exactly what the tables and logs keep.
+
+Tests: pytest against a throwaway Postgres covers the reconciler (scaling, expiry,
+idempotence, restarts, errors, dry run, the lock), the permission rules, the status rule,
+the log filter (real and hostile lines) and the report flow. Vitest covers the UI. CI also
+smoke-tests the built image. Gitleaks, OSV-Scanner and Semgrep run on every PR.
 
 ## Image
 
-`ghcr.io/mcheli/games-portal` (private, like this repo). CI pushes `:latest` and `:<short sha>`
+`ghcr.io/mcheli/games-portal` (the image is private). CI pushes `:latest` and `:<short sha>`
 from `main` after the backend, frontend and docker jobs pass, and `:<version>` from `v*` tags.
 The cluster pulls it with the shared `ghcr-pull` secret (homelab-k8s
 `apps/external-secrets-stores/ghcr-pull.yaml`; the app's namespace has to be added to its list)
