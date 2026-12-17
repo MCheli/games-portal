@@ -1,0 +1,57 @@
+<template>
+  <main class="mx-auto max-w-2xl px-6 py-10 text-slate-800">
+    <h1 class="text-2xl font-bold">Privacy policy</h1>
+    <p class="mt-1 text-sm text-slate-500">Mark's Games (games.markcheli.com). Last updated 17 December 2026.</p>
+
+    <div class="mt-6 space-y-4 leading-relaxed">
+      <p>
+        Mark's Games is a small private site that Mark runs at home so he and his friends can turn
+        game servers on and off.
+      </p>
+
+      <h2 class="pt-2 text-lg font-semibold">What it gets from Google</h2>
+      <p>
+        When you sign in with Google, the site receives your name, email address, profile picture
+        and Google account ID. It uses only your email address to decide which games you may
+        manage. It does not keep your profile picture.
+      </p>
+
+      <h2 class="pt-2 text-lg font-semibold">What it keeps</h2>
+      <ul class="list-disc space-y-1 pl-6">
+        <li>
+          Your email address, your name, your Google account ID, and when you first and last
+          signed in.
+        </li>
+        <li>
+          The lists of email addresses that may manage each game. Mark adds these, so your email
+          can be on a list before you ever sign in.
+        </li>
+        <li>
+          A log of what happened to each game and who did it: which games were turned on or off
+          and when, timers set or ended, and changes to the manager lists.
+        </li>
+        <li>
+          The server's ordinary request logs (your IP address and the pages you open), kept in
+          Mark's home server logs.
+        </li>
+      </ul>
+      <p>
+        Two cookies are used: one keeps you signed in, and one keeps the sign-in with Google
+        secure while it happens. There are no ads, trackers or analytics.
+      </p>
+
+      <h2 class="pt-2 text-lg font-semibold">Who sees it</h2>
+      <p>
+        Only Mark. The data lives on Mark's own server and in his backups. Nothing is sold or
+        shared with anyone.
+      </p>
+
+      <h2 class="pt-2 text-lg font-semibold">Removing your data</h2>
+      <p>Ask Mark and he will remove your data.</p>
+    </div>
+
+    <RouterLink to="/" class="mt-8 inline-block text-sm text-slate-600 underline hover:text-slate-900">
+      Back to the games
+    </RouterLink>
+  </main>
+</template>
