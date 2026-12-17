@@ -15,6 +15,7 @@ const blank = () => ({
   namespace: '',
   deployment: '',
   connect_info: '',
+  join_steps: '',
   typical_start_minutes: 5,
   managers: '',
 })
@@ -33,6 +34,7 @@ function draftFor(g) {
     namespace: g.namespace,
     deployment: g.deployment,
     connect_info: g.connect_info,
+    join_steps: g.join_steps,
     typical_start_minutes: g.typical_start_minutes,
     managers: g.managers.join('\n'),
   }
@@ -75,6 +77,7 @@ function saveGame(slug) {
       namespace: d.namespace,
       deployment: d.deployment,
       connect_info: d.connect_info,
+      join_steps: d.join_steps,
       typical_start_minutes: Number(d.typical_start_minutes),
     })
     await api.put(`/admin/games/${slug}/managers`, { emails: parseEmails(d.managers) })
@@ -145,7 +148,10 @@ const label = 'block label-pixel'
           >Deployment<input v-model="newGame.deployment" :class="input" required
         /></label>
         <label :class="label"
-          >How to connect<input v-model="newGame.connect_info" :class="input"
+          >Join address (host:port)<input
+            v-model="newGame.connect_info"
+            :class="input"
+            placeholder="game.example.com:25565"
         /></label>
         <label :class="label"
           >Typical start (minutes)<input
@@ -155,6 +161,13 @@ const label = 'block label-pixel'
             max="120"
             :class="input"
         /></label>
+        <label :class="label" class="sm:col-span-2"
+          >How to join (steps)<textarea v-model="newGame.join_steps" rows="4" :class="input"></textarea>
+          <span class="mt-1 block text-xs tracking-normal normal-case text-muted" style="font-family: var(--font-sans)"
+            >One step per line. {address}, {host} and {port} are filled in from the join address.
+            Only the game's managers see these.</span
+          >
+        </label>
         <label :class="label" class="sm:col-span-2"
           >Manager emails (one per line)<textarea
             v-model="newGame.managers"
@@ -189,7 +202,7 @@ const label = 'block label-pixel'
               >Name<input v-model="drafts[g.slug].display_name" :class="input"
             /></label>
             <label :class="label"
-              >How to connect<input v-model="drafts[g.slug].connect_info" :class="input"
+              >Join address (host:port)<input v-model="drafts[g.slug].connect_info" :class="input"
             /></label>
             <label :class="label"
               >Namespace<input v-model="drafts[g.slug].namespace" :class="input"
@@ -205,6 +218,17 @@ const label = 'block label-pixel'
                 max="120"
                 :class="input"
             /></label>
+            <label :class="label" class="sm:col-span-2"
+              >How to join (steps)<textarea
+                v-model="drafts[g.slug].join_steps"
+                rows="5"
+                :class="input"
+              ></textarea>
+              <span class="mt-1 block text-xs tracking-normal normal-case text-muted" style="font-family: var(--font-sans)"
+            >One step per line. {address}, {host} and {port} are filled in from the join address.
+            Only the game's managers see these.</span
+          >
+            </label>
             <label :class="label" class="sm:col-span-2"
               >Who can manage it (emails, one per line)<textarea
                 v-model="drafts[g.slug].managers"
