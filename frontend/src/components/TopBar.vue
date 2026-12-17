@@ -20,9 +20,9 @@ async function logout() {
     style="padding-top: env(safe-area-inset-top)"
   >
     <div class="mx-auto flex max-w-5xl items-center gap-2 px-4 py-3">
-      <RouterLink to="/" class="flex items-center gap-2.5" aria-label="Game servers, home">
+      <RouterLink to="/" class="flex shrink-0 items-center gap-2.5" aria-label="Game servers, home">
         <img src="/favicon.svg" alt="" class="h-8 w-8" />
-        <span class="neon-title text-[0.7rem] sm:text-xs">GAME SERVERS</span>
+        <span class="neon-title hidden text-xs sm:inline">GAME SERVERS</span>
       </RouterLink>
       <RouterLink
         v-if="session.user?.is_super_admin"
