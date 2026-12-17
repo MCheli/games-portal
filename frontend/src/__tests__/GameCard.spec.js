@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import GameCard from '@/components/GameCard.vue'
 
@@ -9,6 +9,12 @@ function game(desired, status = 'off') {
     slug: 'minecraft',
     display_name: 'Minecraft',
     connect_info: 'minecraft.markcheli.com:25565',
+    join: {
+      address: 'minecraft.markcheli.com:25565',
+      host: 'minecraft.markcheli.com',
+      port: '25565',
+      steps: ['Multiplayer, then Add Server.', 'Server Address: minecraft.markcheli.com'],
+    },
     typical_start_minutes: 3,
     status,
     desired: { until: null, seconds_left: null, ...desired },
@@ -61,5 +67,32 @@ describe('GameCard', () => {
     await new Promise((r) => requestAnimationFrame(r))
     await w.vm.$nextTick()
     expect(w.get('article').classes()).toEqual(expect.arrayContaining(['is-starting', 'power-on']))
+  })
+
+  it('shows how to join, with the steps in order and a copy button', async () => {
+    const writeText = vi.fn().mockResolvedValue()
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+    const w = mount(GameCard, { props: { game: game({ mode: 'off', wants_running: false }), now } })
+    expect(w.get('[data-test=join-port]').text()).toBe('Port 25565')
+    expect(w.findAll('[data-test=join-steps] li').map((li) => li.text())).toEqual([
+      '1.Multiplayer, then Add Server.',
+      '2.Server Address: minecraft.markcheli.com',
+    ])
+    await w.get('[data-test=copy-address]').trigger('click')
+    expect(writeText).toHaveBeenCalledWith('minecraft.markcheli.com:25565')
+  })
+
+  it('escapes join text instead of rendering it as HTML', () => {
+    const g = game({ mode: 'off', wants_running: false })
+    g.join = { ...g.join, steps: ['<img src=x onerror=alert(1)>'] }
+    const w = mount(GameCard, { props: { game: g, now } })
+    expect(w.find('[data-test=join-steps] img').exists()).toBe(false)
+    expect(w.get('[data-test=join-steps]').text()).toContain('<img src=x onerror=alert(1)>')
+  })
+
+  it('has no join panel when the API sends none', () => {
+    const g = { ...game({ mode: 'off', wants_running: false }), join: null }
+    const w = mount(GameCard, { props: { game: g, now } })
+    expect(w.find('[data-test=join]').exists()).toBe(false)
   })
 })

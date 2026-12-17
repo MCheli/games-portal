@@ -55,7 +55,11 @@ class Game(Base):
     display_name: Mapped[str] = mapped_column(String(200))
     namespace: Mapped[str] = mapped_column(String(63))
     deployment: Mapped[str] = mapped_column(String(253))
+    # The join address players type into the game (host:port), shown with a copy button.
     connect_info: Mapped[str] = mapped_column(Text, default="", server_default="")
+    # How to join, one step per line; {address}, {host} and {port} are filled in from
+    # connect_info when shown (app.services.views.join_json). Edited on the admin page.
+    join_steps: Mapped[str] = mapped_column(Text, default="", server_default="")
     typical_start_minutes: Mapped[int] = mapped_column(Integer, default=5, server_default="5")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     # Written by the reconciler when it scales: the start and stop windows in /api/status

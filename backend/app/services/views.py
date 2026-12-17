@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import re
 from datetime import datetime
 
 from app.models import DesiredState, Game
@@ -12,6 +13,7 @@ from app.services.health import evaluate
 from app.services.kube import DeploymentStatus, KubeClient, KubeError, phase
 
 logger = logging.getLogger("games.views")
+_PLACEHOLDER = re.compile(r"\{(address|host|port)\}")
 
 
 async def read_live(kube: KubeClient, game: Game) -> DeploymentStatus | None:
@@ -42,6 +44,31 @@ def desired_json(state: DesiredState | None, now: datetime) -> dict:
     }
 
 
+def split_address(address: str) -> tuple[str, str]:
+    """("minecraft.example.com", "25565") from "minecraft.example.com:25565"; no port -> ""."""
+    address = address.strip()
+    host, sep, port = address.rpartition(":")
+    if sep and host and port.isdigit() and "]" not in port:
+        return host, port
+    return address, ""
+
+
+def join_json(game: Game) -> dict:
+    """The join panel: the address, its host and port, and the steps with those filled in.
+
+    Plain text only: the UI escapes it like any other text. Unknown {placeholders} stay as typed.
+    """
+    address = (game.connect_info or "").strip()
+    host, port = split_address(address)
+    values = {"address": address, "host": host, "port": port}
+    steps = []
+    for line in (game.join_steps or "").splitlines():
+        line = line.strip()
+        if line:
+            steps.append(_PLACEHOLDER.sub(lambda m: values.get(m.group(1), m.group(0)), line))
+    return {"address": address, "host": host, "port": port, "steps": steps}
+
+
 def game_json(
     game: Game,
     state: DesiredState | None,
@@ -55,6 +82,7 @@ def game_json(
         "slug": game.slug,
         "display_name": game.display_name,
         "connect_info": game.connect_info,
+        "join": join_json(game) if can_manage else None,
         "typical_start_minutes": game.typical_start_minutes,
         "desired": desired_json(state, now),
         "status": phase(live),

@@ -1,5 +1,6 @@
 <script setup>
 import { computed, onUnmounted, ref, watch } from 'vue'
+import JoinPanel from '@/components/JoinPanel.vue'
 import { describePlan, formatUntil, STATUS_LABELS } from '@/lib/time'
 
 const props = defineProps({
@@ -75,7 +76,6 @@ const hoursLabel = computed(
 const customOpen = ref(false)
 const customFor = ref('')
 const customHours = ref('')
-const copied = ref(false)
 
 function openCustom(action) {
   customFor.value = action
@@ -93,16 +93,6 @@ function submitCustom() {
 function turnOffNow() {
   if (window.confirm(`Turn ${props.game.display_name} off now? Anyone playing will be disconnected.`)) {
     emit('act', 'off_now')
-  }
-}
-
-async function copyConnect() {
-  try {
-    await navigator.clipboard.writeText(props.game.connect_info)
-    copied.value = true
-    setTimeout(() => (copied.value = false), 1500)
-  } catch {
-    /* clipboard not allowed: the text is still selectable */
   }
 }
 </script>
@@ -144,19 +134,7 @@ async function copyConnect() {
         </div>
       </div>
 
-      <div
-        v-if="game.connect_info"
-        class="flex items-center gap-2 rounded-lg border border-line bg-ink px-3 py-2"
-      >
-        <code
-          class="crt min-w-0 flex-1 truncate text-xl text-neon-cyan select-all"
-          data-test="connect"
-          >{{ game.connect_info }}</code
-        >
-        <button type="button" class="arcade-btn arcade-btn--ghost arcade-btn--sm" @click="copyConnect">
-          {{ copied ? 'Copied' : 'Copy' }}
-        </button>
-      </div>
+      <JoinPanel v-if="game.join" :join="game.join" :name="game.display_name" />
 
       <div>
         <p class="label-pixel mb-2">{{ hoursLabel }}</p>

@@ -23,6 +23,7 @@ router = APIRouter()
 _DNS_LABEL = re.compile(r"^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$")
 _DNS_SUBDOMAIN = re.compile(r"^[a-z0-9]([-a-z0-9.]{0,251}[a-z0-9])?$")
 _SLUG = re.compile(r"^[a-z0-9]([-a-z0-9]{0,62}[a-z0-9])?$")
+JOIN_STEPS_MAX = 2000
 
 
 def _check_namespace(v: str | None) -> str | None:
@@ -46,6 +47,7 @@ class GameFields(BaseModel):
     namespace: Namespace
     deployment: DeploymentName
     connect_info: str = Field(default="", max_length=500)
+    join_steps: str = Field(default="", max_length=JOIN_STEPS_MAX)
     typical_start_minutes: int = Field(default=5, ge=1, le=120)
 
 
@@ -66,6 +68,7 @@ class GameUpdate(BaseModel):
     namespace: Namespace | None = None
     deployment: DeploymentName | None = None
     connect_info: str | None = Field(default=None, max_length=500)
+    join_steps: str | None = Field(default=None, max_length=JOIN_STEPS_MAX)
     typical_start_minutes: int | None = Field(default=None, ge=1, le=120)
 
 
@@ -80,6 +83,7 @@ def _admin_game_json(game: Game) -> dict:
         "namespace": game.namespace,
         "deployment": game.deployment,
         "connect_info": game.connect_info,
+        "join_steps": game.join_steps,
         "typical_start_minutes": game.typical_start_minutes,
         "managers": sorted(m.email for m in game.managers),
     }
