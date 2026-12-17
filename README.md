@@ -18,6 +18,9 @@ is playing doesn't hold 12 GB of RAM and a CPU core all day.
   and survives restarts; a timer that ran out while the portal was down is enforced on the
   first pass. Every scale (and every button press, admin edit and expired window) goes to the
   audit log.
+- **Privacy policy.** `/privacy` is open to everyone, signed in or not (the Google consent
+  screen links to it), and every page's footer links to it. Keep it in step with what the
+  `users`, `game_managers`, `desired_states` and `audit_log` tables and the access log keep.
 - **Monitoring.** `/api/status/<slug>` answers 200 when the game is where it should be (or on its
   way) and 503 otherwise, for Uptime Kuma.
 

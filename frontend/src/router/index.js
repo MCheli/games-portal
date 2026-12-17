@@ -8,6 +8,13 @@ export const routes = [
     component: () => import('@/views/LoginView.vue'),
     meta: { public: true },
   },
+  {
+    // Open to everyone, signed in or not (Google's consent screen links here).
+    path: '/privacy',
+    name: 'privacy',
+    component: () => import('@/views/PrivacyView.vue'),
+    meta: { open: true },
+  },
   { path: '/', name: 'home', component: () => import('@/views/HomeView.vue') },
   {
     path: '/admin',
@@ -20,6 +27,7 @@ export const routes = [
 
 export function installGuards(router) {
   router.beforeEach(async (to) => {
+    if (to.meta.open) return true
     const session = useSessionStore()
     if (!session.loaded) await session.load()
     if (to.meta.public) return session.user ? { name: 'home' } : true

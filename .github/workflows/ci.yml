@@ -116,6 +116,8 @@ jobs:
           cat status.json; echo
           [ "$code" = 503 ] && grep -q '"desired":{"mode":"off"' status.json
           [ "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8000/)" = 200 ]
+          # A direct load of a client-side route gets the app (the SPA fallback), e.g. /privacy.
+          [ "$(curl -s -o privacy.html -w '%{http_code}' http://127.0.0.1:8000/privacy)" = 200 ] && grep -q '<div id="app">' privacy.html
           docker run --rm --entrypoint sh "$IMAGE" -c '! command -v curl && ! command -v gcc && ! command -v node'
           docker image inspect -f 'image size: {{.Size}} bytes' "$IMAGE"
 
