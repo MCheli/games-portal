@@ -35,6 +35,15 @@ is playing doesn't hold 12 GB of RAM and a CPU core all day.
   Mark) and Minecraft Java (`minecraft.markcheli.com:25565`), checked against Cloudflare DNS
   (DNS-only records), the UniFi port forwards and the k3s hostPorts on Dec 17 2026. The
   public `/api/status` never includes them.
+- **Server log.** Each card shows the game's phase in plain words (starting, downloading
+  updates, loading the world, ready to join, saving and stopping, stopped, crashed) and a "Show
+  server log" terminal with the last 100 lines, refreshed every 4 s while open. Managers of
+  that game and super admins only (`GET /api/games/<slug>/logs`, 60 requests a minute per
+  user and 300 overall, a 3 s cache per game). Lines are filtered on the server
+  (`app/services/gamelog.py`): anything mentioning passwords, tokens, secrets, RCON, admin or
+  console commands, and ARK's start parameters is dropped; IP addresses, emails, player
+  UUIDs and token-like strings are redacted; download progress bars collapse to one line.
+  The page shows every line as plain text.
 - **Monitoring.** `/api/status/<slug>` answers 200 when the game is where it should be (or on its
   way) and 503 otherwise, for Uptime Kuma.
 
@@ -87,9 +96,11 @@ or start with `GAMES_RECONCILER_DRY_RUN=true` and watch the audit log.
 
 ## Kubernetes access (RBAC)
 
-The portal makes exactly three calls, on one named Deployment per game:
+The portal scales one named Deployment per game with three calls:
 `GET deployments/<name>`, `GET deployments/<name>/scale` and `PATCH deployments/<name>/scale`
-(replicas 0 or 1; the client refuses anything else). It never lists, execs or reads Secrets.
+(replicas 0 or 1; the client refuses anything else). For the log panel it also lists the
+game's pods (with the Deployment's own label selector) and reads a capped tail of the pod's
+log, in the game's namespace only. It never execs, attaches or reads Secrets.
 
 Give its ServiceAccount (here `games-portal` in namespace `games-portal`) one Role and
 RoleBinding **in each game's namespace**:
@@ -125,7 +136,11 @@ subjects:
     namespace: games-portal
 ```
 
-The same again with `namespace: minecraft` and `resourceNames: ["minecraft"]`. The pod needs
+The same again with `namespace: minecraft` and `resourceNames: ["minecraft"]`. For the log
+panel, one more Role per game namespace (`list` on `pods`, `get` on `pods/log`; RBAC can't
+pin random pod names, so keep the namespace to the game's own pods), as homelab-k8s
+`apps/games-portal/rbac.yaml` `games-portal-log-reader`. Without it the panel says it can't
+read the log and the phase falls back to the Deployment's status. The pod needs
 `automountServiceAccountToken: true` (or a projected token) for in-cluster config. The game's
 Argo app must ignore `spec.replicas` (ARK and Minecraft already do), or Argo would scale it
 back. A new game added on the admin page needs its own Role and RoleBinding before the portal
@@ -141,6 +156,7 @@ can see or scale it; until then its status shows Unknown and `/api/status` answe
 | `POST /api/auth/logout` | signed in | sign out everywhere |
 | `GET /api/me` | signed in | email, name, `is_super_admin` |
 | `GET /api/games`, `/api/games/{slug}` | manager / admin | games with desired state, live status, time left |
+| `GET /api/games/{slug}/logs` | manager / admin | phase in plain words and the last 100 filtered lines (rate-limited) |
 | `POST /api/games/{slug}/actions` | manager / admin | `{"action": "on_for"\|"extend"\|"off_after", "hours": 6}` or `{"action": "always_on"\|"off_now"}` |
 | `GET/POST /api/admin/games`, `PATCH /api/admin/games/{slug}` | super admin | list, add, edit games |
 | `PUT /api/admin/games/{slug}/managers` | super admin | `{"emails": [...]}` |

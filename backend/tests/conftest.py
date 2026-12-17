@@ -63,10 +63,15 @@ async def db(engine) -> AsyncIterator[AsyncSession]:
 
 @pytest.fixture
 def kube():
+    from app.routers import games as games_router
     from app.services import kube as kube_module
+    from app.services import logview
 
     fake = FakeKube()
     kube_module.set_kube(fake)
+    logview.reset()
+    games_router.LOG_LIMIT_PER_USER.reset()
+    games_router.LOG_LIMIT_GLOBAL.reset()
     yield fake
     kube_module.set_kube(None)
 
