@@ -27,6 +27,14 @@ is playing doesn't hold 12 GB of RAM and a CPU core all day.
   `prefers-reduced-motion`. Fonts are self-hosted from `@fontsource/press-start-2p` and
   `@fontsource/vt323` (SIL Open Font License 1.1; the licence texts ship at `/fonts/`).
   No game art, logos or characters: game names are plain text.
+- **How to join.** Each game card shows a "How to join" panel to the game's managers (and
+  super admins) only: the join address with a copy button, the port, and numbered steps. Both
+  come from the admin page: the join address (`connect_info`, `host:port`) and the steps
+  (`join_steps`, one per line, with `{address}`, `{host}` and `{port}` filled in). Migration
+  0002 prefilled ARK (`ark.markcheli.com:7777`, session "Cheli's Ark Server", password from
+  Mark) and Minecraft Java (`minecraft.markcheli.com:25565`), checked against Cloudflare DNS
+  (DNS-only records), the UniFi port forwards and the k3s hostPorts on Dec 17 2026. The
+  public `/api/status` never includes them.
 - **Monitoring.** `/api/status/<slug>` answers 200 when the game is where it should be (or on its
   way) and 503 otherwise, for Uptime Kuma.
 
@@ -147,7 +155,7 @@ cluster → 503.
 ## Data model
 
 `users` (email, name, Google sub, last login, session version), `games` (slug, name,
-namespace, deployment, connect text, typical start minutes, last scale times),
+namespace, deployment, join address and steps, typical start minutes, last scale times),
 `game_managers` (game, email), `desired_states`, `audit_log` (who, what, when, from, to,
 detail).
 
