@@ -161,6 +161,8 @@ _MARKERS: list[tuple[re.Pattern[str], str]] = [
     (re.compile(r"preStop:|Stopping server|Stopping the server|Saving worlds", re.I), STOPPING),
 ]
 
+READY_AFTER_PORT = timedelta(minutes=2)
+
 _CRASH_WAITING = {
     "CrashLoopBackOff",
     "Error",
@@ -234,16 +236,24 @@ def game_phase(
         return _phase(STOPPING, "The server is saving and shutting down.")
     if ready_seen or marker == READY:
         return _phase(READY, "The server is up. Join now.")
-    # Pod Ready (game port open) and long past the usual start time: call it ready even if
-    # the "started" line has scrolled out of the tail.
-    if (
-        pod.ready
-        and pod.started_at is not None
-        and now - pod.started_at > timedelta(minutes=typical_start_minutes * 2)
+    # ARK's container log never says it finished starting (that line only goes to its own log
+    # file; checked on the R630 on Dec 17): the pod is Ready once the game port is bound, and
+    # players could join ~100 s after that (measured Dec 16). So: Ready for READY_AFTER_PORT,
+    # or a pod running far past its usual start time, counts as ready.
+    if pod.ready and (
+        (pod.ready_since is not None and now - pod.ready_since >= READY_AFTER_PORT)
+        or (
+            pod.started_at is not None
+            and now - pod.started_at > timedelta(minutes=typical_start_minutes * 2)
+        )
     ):
         return _phase(READY, "The server is up. Join now.")
     if marker == UPDATING:
         return _phase(UPDATING, "Checking for and downloading game updates.")
-    if marker == LOADING or pod.ready:
+    if pod.ready:
+        return _phase(
+            LOADING, "The game port is open; the world finishes loading in a minute or two."
+        )
+    if marker == LOADING:
         return _phase(LOADING, "The server is starting and loading the world.")
     return _phase(STARTING, "The server process is starting.")
