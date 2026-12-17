@@ -13,7 +13,7 @@ const error = computed(() => ERRORS[route.query.error] ?? '')
 </script>
 
 <template>
-  <main class="mx-auto flex min-h-screen max-w-sm flex-col justify-center px-6">
+  <main class="mx-auto flex min-h-[calc(100dvh-4.5rem)] max-w-sm flex-col justify-center px-6">
     <div class="rounded-2xl bg-white p-6 text-center shadow-sm ring-1 ring-slate-200">
       <h1 class="text-2xl font-bold">Game servers</h1>
       <p class="mt-2 text-sm text-slate-600">
