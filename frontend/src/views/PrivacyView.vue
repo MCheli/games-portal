@@ -31,6 +31,10 @@
           and when, timers set or ended, and changes to the manager lists.
         </li>
         <li>
+          Issue reports you send with "Report an issue": what you wrote, which game it is about,
+          your email address and when. Each report is emailed to Mark.
+        </li>
+        <li>
           The server's ordinary request logs (your IP address and the pages you open), kept in
           Mark's home server logs.
         </li>
@@ -42,8 +46,10 @@
 
       <h2 class="pixel pt-4 text-xs text-neon-cyan">Who sees it</h2>
       <p>
-        Only Mark. The data lives on Mark's own server and in his backups. Nothing is sold or
-        shared with anyone.
+        Only Mark. The data lives on Mark's own server and in his backups. Nothing is sold. Issue
+        reports reach Mark by email, so they pass through his email provider. If Mark chooses to
+        have an AI assistant (Anthropic's Claude) look into a report, the report and your email
+        address are given to it for that investigation.
       </p>
 
       <h2 class="pixel pt-4 text-xs text-neon-cyan">Removing your data</h2>
