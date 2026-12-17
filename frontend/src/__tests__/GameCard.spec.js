@@ -2,6 +2,12 @@ import { describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import GameCard from '@/components/GameCard.vue'
 
+const logs = vi.hoisted(() => ({ body: null }))
+vi.mock('@/api/client', () => ({
+  ApiError: class extends Error {},
+  api: { get: vi.fn(async () => logs.body) },
+}))
+
 const now = Date.parse('2026-12-16T20:00:00Z')
 
 function game(desired, status = 'off') {

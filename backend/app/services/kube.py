@@ -1,10 +1,12 @@
-"""The only Kubernetes calls the portal makes, on one named Deployment per game:
+"""The only Kubernetes calls the portal makes, all in a game's own namespace:
 
 - GET  apps/v1 deployments/<name>        (live status for the UI and /api/status)
 - GET  apps/v1 deployments/<name>/scale  (the reconciler's current replica count)
 - PATCH apps/v1 deployments/<name>/scale (set replicas to 0 or 1)
+- LIST v1 pods with the Deployment's own label selector (the game's pod, for the log panel)
+- GET  v1 pods/<pod>/log, a capped tail (the log panel; filtered before anyone sees it)
 
-Nothing is listed, nothing else is read or written. The calls are synchronous (the official
+Nothing else is read or written: no exec, no Secrets, nothing cluster-wide. The calls are synchronous (the official
 client); callers run them in a thread (asyncio.to_thread).
 """
 
@@ -13,6 +15,7 @@ from __future__ import annotations
 import logging
 import threading
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Protocol
 
 from app.config import settings
@@ -30,6 +33,30 @@ class DeploymentStatus:
     replicas: int  # pods the Deployment currently has (not counting terminating ones)
     ready_replicas: int
     terminating_replicas: int = 0
+    # The Deployment's spec.selector.matchLabels: how its pods are found for the log panel.
+    selector: tuple[tuple[str, str], ...] = ()
+
+
+@dataclass(frozen=True)
+class PodInfo:
+    """What the log panel needs about one of the game's pods (no spec, env or volumes)."""
+
+    name: str
+    container: str
+    phase: str  # Pending, Running, Succeeded, Failed, Unknown
+    ready: bool
+    restarts: int
+    deleting: bool = False
+    started_at: datetime | None = None
+    waiting_reason: str | None = None  # e.g. ContainerCreating, CrashLoopBackOff
+    last_exit_code: int | None = None  # the previous run's exit code, after a restart
+    last_exit_reason: str | None = None  # e.g. Error, OOMKilled
+
+
+# The log tail read from the cluster: enough lines to find the phase markers, capped in bytes
+# so a burst of long lines can't make one request large.
+LOG_TAIL_LINES = 400
+LOG_LIMIT_BYTES = 256 * 1024
 
 
 class KubeClient(Protocol):
@@ -39,6 +66,40 @@ class KubeClient(Protocol):
 
     def set_scale(self, namespace: str, name: str, replicas: int) -> None: ...
 
+    def list_pods(self, namespace: str, selector: dict[str, str]) -> list[PodInfo]: ...
+
+    def read_log(self, namespace: str, pod: str, container: str) -> str: ...
+
+
+def selector_string(selector: dict[str, str]) -> str:
+    return ",".join(f"{k}={v}" for k, v in sorted(selector.items()))
+
+
+def _pod_info(pod) -> PodInfo:
+    spec_containers = pod.spec.containers if pod.spec and pod.spec.containers else []
+    container = spec_containers[0].name if spec_containers else ""
+    statuses = (pod.status.container_statuses or []) if pod.status else []
+    cs = next((c for c in statuses if c.name == container), statuses[0] if statuses else None)
+    waiting = cs.state.waiting if cs is not None and cs.state is not None else None
+    running = cs.state.running if cs is not None and cs.state is not None else None
+    last = (
+        cs.last_state.terminated
+        if cs is not None and cs.last_state is not None and cs.last_state.terminated
+        else None
+    )
+    return PodInfo(
+        name=pod.metadata.name,
+        container=container,
+        phase=(pod.status.phase if pod.status else None) or "Unknown",
+        ready=bool(cs.ready) if cs is not None else False,
+        restarts=(cs.restart_count or 0) if cs is not None else 0,
+        deleting=pod.metadata.deletion_timestamp is not None,
+        started_at=running.started_at if running is not None else None,
+        waiting_reason=waiting.reason if waiting is not None else None,
+        last_exit_code=last.exit_code if last is not None else None,
+        last_exit_reason=last.reason if last is not None else None,
+    )
+
 
 class RealKubeClient:
     """kubernetes.client against the in-cluster service account (or a kubeconfig in dev)."""
@@ -47,9 +108,10 @@ class RealKubeClient:
         self._mode = mode
         self._timeout = timeout
         self._api = None
+        self._core = None
         self._lock = threading.Lock()
 
-    def _apps(self):
+    def _load(self):
         with self._lock:
             if self._api is None:
                 from kubernetes import client, config
@@ -64,7 +126,15 @@ class RealKubeClient:
                         f"Kubernetes config not available: {type(exc).__name__}"
                     ) from None
                 self._api = client.AppsV1Api()
-            return self._api
+                self._core = client.CoreV1Api()
+
+    def _apps(self):
+        self._load()
+        return self._api
+
+    def _core_api(self):
+        self._load()
+        return self._core
 
     def _call(self, what: str, fn, *args, **kwargs):
         from kubernetes.client.exceptions import ApiException
@@ -85,11 +155,13 @@ class RealKubeClient:
         )
         spec = dep.spec.replicas if dep.spec and dep.spec.replicas is not None else 1
         st = dep.status
+        labels = (dep.spec.selector.match_labels or {}) if dep.spec and dep.spec.selector else {}
         return DeploymentStatus(
             spec_replicas=spec,
             replicas=(st.replicas or 0) if st else 0,
             ready_replicas=(st.ready_replicas or 0) if st else 0,
             terminating_replicas=(getattr(st, "terminating_replicas", None) or 0) if st else 0,
+            selector=tuple(sorted(labels.items())),
         )
 
     def get_scale(self, namespace: str, name: str) -> int:
@@ -113,6 +185,29 @@ class RealKubeClient:
             _content_type="application/merge-patch+json",
         )
 
+    def list_pods(self, namespace: str, selector: dict[str, str]) -> list[PodInfo]:
+        if not selector:
+            raise KubeError(f"LIST pods {namespace}: the Deployment has no label selector")
+        pods = self._call(
+            f"LIST pods {namespace}",
+            self._core_api().list_namespaced_pod,
+            namespace,
+            label_selector=selector_string(selector),
+            limit=10,
+        )
+        return [_pod_info(p) for p in pods.items or []]
+
+    def read_log(self, namespace: str, pod: str, container: str) -> str:
+        return self._call(
+            f"GET log {namespace}/{pod}",
+            self._core_api().read_namespaced_pod_log,
+            pod,
+            namespace,
+            container=container or None,
+            tail_lines=LOG_TAIL_LINES,
+            limit_bytes=LOG_LIMIT_BYTES,
+        )
+
 
 class DisabledKubeClient:
     """GAMES_K8S_MODE=disabled: local development without a cluster."""
@@ -124,6 +219,12 @@ class DisabledKubeClient:
         raise KubeError("Kubernetes access is disabled (GAMES_K8S_MODE=disabled)")
 
     def set_scale(self, namespace: str, name: str, replicas: int) -> None:
+        raise KubeError("Kubernetes access is disabled (GAMES_K8S_MODE=disabled)")
+
+    def list_pods(self, namespace: str, selector: dict[str, str]) -> list[PodInfo]:
+        raise KubeError("Kubernetes access is disabled (GAMES_K8S_MODE=disabled)")
+
+    def read_log(self, namespace: str, pod: str, container: str) -> str:
         raise KubeError("Kubernetes access is disabled (GAMES_K8S_MODE=disabled)")
 
 

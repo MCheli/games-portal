@@ -1,6 +1,7 @@
 <script setup>
 import { computed, onUnmounted, ref, watch } from 'vue'
 import JoinPanel from '@/components/JoinPanel.vue'
+import LogPanel from '@/components/LogPanel.vue'
 import { describePlan, formatUntil, STATUS_LABELS } from '@/lib/time'
 
 const props = defineProps({
@@ -42,6 +43,9 @@ const tagline = computed(
 
 // The CRT power-on effect: when a game goes from off/stopping to starting/running (seen by the
 // 15 s poll or right after a button), and right away when someone presses a turn-on button.
+// The plain-words phase from the log panel (null until known, or while off).
+const livePhase = ref(null)
+
 const powering = ref(false)
 let powerTimer = null
 function powerOn() {
@@ -125,7 +129,7 @@ function turnOffNow() {
             <span class="text-muted"> · off at {{ formatUntil(game.desired.until) }}</span>
           </template>
         </p>
-        <p class="mt-1.5 text-sm text-muted">{{ tagline }}</p>
+        <p v-if="!livePhase" class="mt-1.5 text-sm text-muted">{{ tagline }}</p>
         <div v-if="game.status === 'starting'" class="mt-3">
           <div class="loading-bar" aria-hidden="true"></div>
           <p class="mt-2 text-sm text-neon-amber">
@@ -133,6 +137,13 @@ function turnOffNow() {
           </p>
         </div>
       </div>
+
+      <LogPanel
+        :slug="game.slug"
+        :name="game.display_name"
+        :status="game.status"
+        @phase="(p) => (livePhase = p)"
+      />
 
       <JoinPanel v-if="game.join" :join="game.join" :name="game.display_name" />
 

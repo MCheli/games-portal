@@ -2,22 +2,39 @@
 
 from __future__ import annotations
 
+import math
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.ratelimit import RateLimiter
 from app.db.session import get_db
 from app.dependencies import get_current_user
 from app.models import Game, User, utcnow
-from app.services import desired, reconciler
+from app.services import desired, logview, reconciler
 from app.services.access import can_manage, is_super_admin, visible_games
 from app.services.kube import get_kube
 from app.services.views import game_json, read_live, read_live_many
 
 router = APIRouter()
+
+# The log panel polls every few seconds while open; two cards open is ~30 a minute.
+LOG_LIMIT_PER_USER = RateLimiter(limit=60, window_seconds=60)
+LOG_LIMIT_GLOBAL = RateLimiter(limit=300, window_seconds=60)
+
+
+def _limit(limiter: RateLimiter, key: str, what: str) -> None:
+    wait = limiter.hit(key)
+    if wait is not None:
+        raise HTTPException(
+            status.HTTP_429_TOO_MANY_REQUESTS,
+            f"Too many {what}; try again in a moment.",
+            headers={"Retry-After": str(max(1, math.ceil(wait)))},
+        )
 
 
 class ActionIn(BaseModel):
@@ -95,3 +112,20 @@ async def act(
     reconciler.kick()
     live = await read_live(get_kube(), game)
     return game_json(game, state, live, now, can_manage=True)
+
+
+@router.get("/games/{slug}/logs")
+async def game_logs(
+    slug: str, user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)
+) -> JSONResponse:
+    """The game's phase in plain words and the last ~100 filtered lines of its server log.
+
+    Managers of the game and super admins only. Lines are filtered and redacted on the server
+    (app.services.gamelog); the UI shows them as plain text.
+    """
+    game = await _managed_game(db, user, slug)
+    _limit(LOG_LIMIT_PER_USER, user.email, "log requests")
+    _limit(LOG_LIMIT_GLOBAL, "*", "log requests")
+    state = await desired.current_state(db, game.id)
+    body = await logview.build(get_kube(), game, state, utcnow())
+    return JSONResponse(body, headers={"Cache-Control": "no-store"})
