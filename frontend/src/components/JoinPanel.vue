@@ -33,7 +33,7 @@ async function copy() {
 
     <div v-if="join.address" class="mt-2.5 flex items-center gap-2">
       <code
-        class="crt min-w-0 flex-1 rounded-md bg-ink-3 px-2.5 py-1.5 text-[1.45rem] leading-tight break-all text-white select-all"
+        class="crt min-w-0 flex-1 rounded-md bg-ink-3 px-2.5 py-1.5 text-[1.2rem] leading-tight break-all sm:text-[1.45rem] text-white select-all"
         data-test="connect"
         >{{ join.address }}</code
       >
