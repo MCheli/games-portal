@@ -12,24 +12,32 @@ async function logout() {
 </script>
 
 <template>
-  <header class="bg-slate-900 text-white" style="padding-top: env(safe-area-inset-top)">
-    <div class="mx-auto flex max-w-3xl items-center gap-3 px-4 py-3">
-      <RouterLink to="/" class="text-lg font-bold">Game servers</RouterLink>
+  <header
+    class="sticky top-0 z-40 border-b-2 border-neon-pink/40 bg-ink/85 backdrop-blur"
+    style="padding-top: env(safe-area-inset-top)"
+  >
+    <div class="mx-auto flex max-w-5xl items-center gap-2 px-4 py-3">
+      <RouterLink to="/" class="flex items-center gap-2.5" aria-label="Game servers, home">
+        <img src="/favicon.svg" alt="" class="h-8 w-8" />
+        <span class="neon-title text-[0.7rem] sm:text-xs">GAME SERVERS</span>
+      </RouterLink>
       <RouterLink
         v-if="session.user?.is_super_admin"
         to="/admin"
-        class="rounded-md px-2 py-1 text-sm text-slate-300 hover:bg-slate-800 hover:text-white"
-        active-class="bg-slate-800 text-white"
+        class="link-btn ml-1"
+        active-class="is-active"
       >
         Admin
       </RouterLink>
-      <span class="ml-auto hidden truncate text-sm text-slate-400 sm:inline">{{
-        session.user?.email
-      }}</span>
+      <span
+        class="crt ml-auto hidden truncate text-lg text-neon-lime sm:inline"
+        :title="session.user?.email"
+        >1P {{ session.user?.email }}</span
+      >
       <button
         type="button"
-        class="rounded-md px-2 py-1 text-sm text-slate-300 hover:bg-slate-800 hover:text-white"
-        :class="session.user?.email ? '' : 'ml-auto'"
+        class="link-btn"
+        :class="session.user?.email ? 'sm:ml-0 ml-auto' : 'ml-auto'"
         @click="logout"
       >
         Sign out

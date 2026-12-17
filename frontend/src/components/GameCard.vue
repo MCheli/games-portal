@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, onUnmounted, ref, watch } from 'vue'
 import { describePlan, formatUntil, STATUS_LABELS } from '@/lib/time'
 
 const props = defineProps({
@@ -18,15 +18,52 @@ const PRESETS = [
 const mode = computed(() => (props.game.desired.wants_running ? props.game.desired.mode : 'off'))
 const plan = computed(() => describePlan(props.game.desired, props.now))
 const statusLabel = computed(() => STATUS_LABELS[props.game.status] ?? props.game.status)
+// The cabinet's neon colour and LED follow the live status (main.css .is-*).
 const statusClass = computed(
   () =>
     ({
-      running: 'bg-emerald-100 text-emerald-800',
-      starting: 'bg-amber-100 text-amber-800',
-      stopping: 'bg-orange-100 text-orange-800',
-      off: 'bg-slate-200 text-slate-700',
-    })[props.game.status] ?? 'bg-rose-100 text-rose-800',
+      running: 'is-running',
+      starting: 'is-starting',
+      stopping: 'is-stopping',
+      off: 'is-off',
+    })[props.game.status] ?? 'is-unknown',
 )
+// One line of arcade flavour under the status; plain words, the pill says the state.
+const tagline = computed(
+  () =>
+    ({
+      running: 'Online. Jump in!',
+      starting: 'Booting up…',
+      stopping: 'Saving the world and shutting down…',
+      off: 'Standby. Press a button to power on.',
+    })[props.game.status] ?? "Can't read the server right now.",
+)
+
+// The CRT power-on effect: when a game goes from off/stopping to starting/running (seen by the
+// 15 s poll or right after a button), and right away when someone presses a turn-on button.
+const powering = ref(false)
+let powerTimer = null
+function powerOn() {
+  powering.value = false
+  clearTimeout(powerTimer)
+  requestAnimationFrame(() => {
+    powering.value = true
+    powerTimer = setTimeout(() => (powering.value = false), 1400)
+  })
+}
+watch(
+  () => props.game.status,
+  (now, before) => {
+    if (['off', 'stopping'].includes(before) && ['starting', 'running'].includes(now)) powerOn()
+  },
+)
+onUnmounted(() => clearTimeout(powerTimer))
+
+function act(action, hours) {
+  if (mode.value === 'off' && (action === 'on_for' || action === 'always_on')) powerOn()
+  if (hours === undefined) emit('act', action)
+  else emit('act', action, hours)
+}
 // The action the hour buttons do, and how the row is labelled, for the current plan.
 const hoursAction = computed(
   () => ({ off: 'on_for', on_until: 'extend', always_on: 'off_after' })[mode.value],
@@ -49,7 +86,7 @@ function openCustom(action) {
 function submitCustom() {
   const hours = Number(customHours.value)
   if (!Number.isFinite(hours) || hours <= 0) return
-  emit('act', customFor.value, hours)
+  act(customFor.value, hours)
   customOpen.value = false
 }
 
@@ -71,62 +108,74 @@ async function copyConnect() {
 </script>
 
 <template>
-  <article class="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200 sm:p-5">
-    <header class="flex items-start justify-between gap-3">
-      <h2 class="text-lg font-semibold leading-tight">{{ game.display_name }}</h2>
-      <span
-        class="shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold"
-        :class="statusClass"
-        data-test="status"
-        >{{ statusLabel }}</span
-      >
-    </header>
-
-    <p class="mt-1 text-sm text-slate-600" data-test="plan">
-      <span class="font-medium text-slate-800">{{ plan }}</span>
-      <template v-if="mode === 'on_until'"> · off at {{ formatUntil(game.desired.until) }}</template>
-    </p>
-    <p v-if="game.status === 'starting'" class="mt-1 text-sm text-amber-700">
-      Usually ready in about {{ game.typical_start_minutes }} minutes.
-    </p>
-
-    <div
-      v-if="game.connect_info"
-      class="mt-3 flex items-center gap-2 rounded-lg bg-slate-50 px-3 py-2 ring-1 ring-slate-200"
-    >
-      <code class="min-w-0 flex-1 truncate text-sm select-all" data-test="connect">{{
-        game.connect_info
-      }}</code>
-      <button
-        type="button"
-        class="shrink-0 rounded-md px-2 py-1 text-xs font-medium text-slate-600 hover:bg-slate-200"
-        @click="copyConnect"
-      >
-        {{ copied ? 'Copied' : 'Copy' }}
-      </button>
+  <article
+    class="cabinet flex flex-col"
+    :class="[statusClass, powering ? 'power-on' : '']"
+    :data-status="game.status"
+  >
+    <div v-if="powering" class="power-flash" aria-hidden="true">
+      <span class="neon-title text-xl">POWER ON</span>
     </div>
 
-    <div class="mt-4 space-y-3">
+    <header class="cabinet-marquee flex items-center justify-between gap-3 px-4 py-3 sm:px-5">
+      <h2 class="pixel min-w-0 text-[0.8125rem] leading-snug text-white sm:text-sm">
+        {{ game.display_name }}
+      </h2>
+      <span class="status-pill shrink-0" role="status">
+        <span class="led" aria-hidden="true"></span>
+        <span data-test="status">{{ statusLabel }}</span>
+      </span>
+    </header>
+
+    <div class="flex flex-1 flex-col gap-4 p-4 sm:p-5">
       <div>
-        <p class="mb-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500">
-          {{ hoursLabel }}
+        <p class="crt text-2xl leading-none text-white" data-test="plan">
+          <span>{{ plan }}</span>
+          <template v-if="mode === 'on_until'">
+            <span class="text-muted"> · off at {{ formatUntil(game.desired.until) }}</span>
+          </template>
         </p>
+        <p class="mt-1.5 text-sm text-muted">{{ tagline }}</p>
+        <div v-if="game.status === 'starting'" class="mt-3">
+          <div class="loading-bar" aria-hidden="true"></div>
+          <p class="mt-2 text-sm text-neon-amber">
+            Usually ready in about {{ game.typical_start_minutes }} minutes.
+          </p>
+        </div>
+      </div>
+
+      <div
+        v-if="game.connect_info"
+        class="flex items-center gap-2 rounded-lg border border-line bg-ink px-3 py-2"
+      >
+        <code
+          class="crt min-w-0 flex-1 truncate text-xl text-neon-cyan select-all"
+          data-test="connect"
+          >{{ game.connect_info }}</code
+        >
+        <button type="button" class="arcade-btn arcade-btn--ghost arcade-btn--sm" @click="copyConnect">
+          {{ copied ? 'Copied' : 'Copy' }}
+        </button>
+      </div>
+
+      <div>
+        <p class="label-pixel mb-2">{{ hoursLabel }}</p>
         <div class="grid grid-cols-4 gap-2">
           <button
             v-for="p in PRESETS"
             :key="p.hours"
             type="button"
             :disabled="busy"
-            class="rounded-lg bg-emerald-600 px-2 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
+            class="arcade-btn px-1"
             :data-test="`${hoursAction}-${p.hours}`"
-            @click="emit('act', hoursAction, p.hours)"
+            @click="act(hoursAction, p.hours)"
           >
             {{ mode === 'on_until' ? '+' + p.short : p.short }}
           </button>
           <button
             type="button"
             :disabled="busy"
-            class="rounded-lg bg-white px-2 py-2.5 text-sm font-semibold text-emerald-700 ring-1 ring-emerald-600 hover:bg-emerald-50 disabled:opacity-50"
+            class="arcade-btn arcade-btn--ghost px-1"
             @click="openCustom(hoursAction)"
           >
             Custom
@@ -135,13 +184,11 @@ async function copyConnect() {
       </div>
 
       <div v-if="mode === 'on_until'">
-        <p class="mb-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500">
-          Turn off after
-        </p>
+        <p class="label-pixel mb-2">Turn off after</p>
         <button
           type="button"
           :disabled="busy"
-          class="w-full rounded-lg bg-white px-3 py-2.5 text-sm font-semibold text-slate-700 ring-1 ring-slate-300 hover:bg-slate-50 disabled:opacity-50"
+          class="arcade-btn arcade-btn--violet w-full"
           @click="openCustom('off_after')"
         >
           Set a new end time…
@@ -150,7 +197,7 @@ async function copyConnect() {
 
       <form
         v-if="customOpen"
-        class="flex items-center gap-2 rounded-lg bg-slate-50 p-2 ring-1 ring-slate-200"
+        class="flex flex-wrap items-center gap-2 rounded-lg border border-line bg-ink p-2"
         @submit.prevent="submitCustom"
       >
         <label class="sr-only" :for="`hours-${game.slug}`">Hours</label>
@@ -163,35 +210,23 @@ async function copyConnect() {
           max="720"
           step="0.25"
           placeholder="Hours"
-          class="w-24 rounded-md border border-slate-300 px-2 py-2 text-sm"
+          class="field mt-0 w-24"
           autofocus
         />
-        <span class="text-sm text-slate-600">hours</span>
-        <button
-          type="submit"
-          :disabled="busy"
-          class="ml-auto rounded-md bg-emerald-600 px-3 py-2 text-sm font-semibold text-white disabled:opacity-50"
-        >
-          OK
-        </button>
-        <button
-          type="button"
-          class="rounded-md px-2 py-2 text-sm text-slate-600"
-          @click="customOpen = false"
-        >
-          Cancel
-        </button>
+        <span class="text-sm text-muted">hours</span>
+        <button type="submit" :disabled="busy" class="arcade-btn arcade-btn--sm ml-auto">OK</button>
+        <button type="button" class="link-btn" @click="customOpen = false">Cancel</button>
       </form>
 
-      <div class="grid grid-cols-2 gap-2">
+      <div class="mt-auto grid grid-cols-2 gap-2 pt-1">
         <button
           v-if="mode !== 'always_on'"
           type="button"
           :disabled="busy"
-          class="rounded-lg bg-slate-800 px-3 py-2.5 text-sm font-semibold text-white hover:bg-slate-900 disabled:opacity-50"
+          class="arcade-btn arcade-btn--pink"
           :class="mode === 'off' ? 'col-span-2' : ''"
           data-test="always-on"
-          @click="emit('act', 'always_on')"
+          @click="act('always_on')"
         >
           Keep always on
         </button>
@@ -199,7 +234,7 @@ async function copyConnect() {
           v-if="mode !== 'off'"
           type="button"
           :disabled="busy"
-          class="rounded-lg bg-rose-600 px-3 py-2.5 text-sm font-semibold text-white hover:bg-rose-700 disabled:opacity-50"
+          class="arcade-btn arcade-btn--red"
           :class="mode === 'always_on' ? 'col-span-2' : ''"
           data-test="off-now"
           @click="turnOffNow"

@@ -21,6 +21,12 @@ is playing doesn't hold 12 GB of RAM and a CPU core all day.
 - **Privacy policy.** `/privacy` is open to everyone, signed in or not (the Google consent
   screen links to it), and every page's footer links to it. Keep it in step with what the
   `users`, `game_managers`, `desired_states` and `audit_log` tables and the access log keep.
+- **Look.** A retro arcade theme (Dec 17 2026): neon cabinets coloured by status, pulsing
+  status LEDs, a CRT "power on" when a game starts, scanlines, and an attract-mode sign-in page.
+  Pure CSS (`frontend/src/assets/main.css`); every animation stops under
+  `prefers-reduced-motion`. Fonts are self-hosted from `@fontsource/press-start-2p` and
+  `@fontsource/vt323` (SIL Open Font License 1.1; the licence texts ship at `/fonts/`).
+  No game art, logos or characters: game names are plain text.
 - **Monitoring.** `/api/status/<slug>` answers 200 when the game is where it should be (or on its
   way) and 503 otherwise, for Uptime Kuma.
 
