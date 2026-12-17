@@ -45,4 +45,21 @@ describe('GameCard', () => {
     await w.get('[data-test=off_after-6]').trigger('click')
     expect(w.emitted('act')).toEqual([['off_after', 6]])
   })
+
+  it('plays the power-on effect when an off game is turned on', async () => {
+    const w = mount(GameCard, { props: { game: game({ mode: 'off', wants_running: false }), now } })
+    expect(w.get('article').classes()).toContain('is-off')
+    await w.get('[data-test=on_for-6]').trigger('click')
+    await new Promise((r) => requestAnimationFrame(r))
+    await w.vm.$nextTick()
+    expect(w.get('article').classes()).toContain('power-on')
+  })
+
+  it('powers on when the server reports starting after being off', async () => {
+    const w = mount(GameCard, { props: { game: game({ mode: 'off', wants_running: false }), now } })
+    await w.setProps({ game: game({ mode: 'always_on', wants_running: true }, 'starting') })
+    await new Promise((r) => requestAnimationFrame(r))
+    await w.vm.$nextTick()
+    expect(w.get('article').classes()).toEqual(expect.arrayContaining(['is-starting', 'power-on']))
+  })
 })

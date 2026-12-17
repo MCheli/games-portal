@@ -30,24 +30,27 @@ onUnmounted(() => {
 
 <template>
   <TopBar />
-  <main class="mx-auto max-w-3xl px-4 py-5" style="padding-bottom: env(safe-area-inset-bottom)">
-    <p v-if="store.error" class="mb-4 rounded-lg bg-rose-50 p-3 text-sm text-rose-800">
-      {{ store.error }}
-    </p>
-    <p v-if="!store.loaded" class="text-slate-500">Loading…</p>
+  <main class="mx-auto max-w-5xl px-4 py-6" style="padding-bottom: env(safe-area-inset-bottom)">
+    <div class="mb-6 flex flex-wrap items-end justify-between gap-2">
+      <h1 class="neon-title caret text-base sm:text-lg">SELECT YOUR GAME</h1>
+      <p class="label-pixel">Credits: unlimited</p>
+    </div>
+
+    <p v-if="store.error" class="notice notice--error mb-4" role="alert">{{ store.error }}</p>
+    <p v-if="!store.loaded" class="pixel blink text-xs text-neon-cyan">LOADING…</p>
     <div
       v-else-if="store.games.length === 0"
-      class="mx-auto mt-10 max-w-sm rounded-2xl bg-white p-6 text-center shadow-sm ring-1 ring-slate-200"
+      class="panel mx-auto mt-10 max-w-md p-6 text-center"
       data-test="no-access"
     >
-      <h1 class="text-xl font-semibold">No games yet</h1>
-      <p class="mt-2 text-slate-600">
-        You're signed in as <strong>{{ session.user?.email }}</strong
+      <h2 class="pixel text-sm text-neon-amber">NO GAMES YET</h2>
+      <p class="mt-4 text-muted">
+        You're signed in as <strong class="text-text">{{ session.user?.email }}</strong
         >, but no game server has been shared with you yet.
       </p>
-      <p class="mt-3 text-slate-600">Ask Mark for access and he'll add this email address.</p>
+      <p class="mt-3 text-muted">Ask Mark for access and he'll add this email address.</p>
     </div>
-    <div v-else class="grid gap-4 sm:grid-cols-2">
+    <div v-else class="grid gap-6 md:grid-cols-2">
       <GameCard
         v-for="g in store.games"
         :key="g.slug"
