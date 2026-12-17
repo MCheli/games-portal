@@ -44,6 +44,20 @@ is playing doesn't hold 12 GB of RAM and a CPU core all day.
   console commands, and ARK's start parameters is dropped; IP addresses, emails, player
   UUIDs and token-like strings are redacted; download progress bars collapse to one line.
   The page shows every line as plain text.
+- **Report an issue.** Any signed-in user can send a short report (10 to 2,000 characters,
+  optionally about one of their games): 3 an hour and 10 a day per person, 20 an hour overall.
+  It is stored (`issue_reports`), listed on the admin page, and emailed to
+  `GAMES_REPORT_EMAIL_TO` over SMTP (plain text and simple HTML; subject "Games portal issue:
+  ..."; the report quoted and escaped as untrusted text) with an **Investigate with an agent**
+  button. That button opens `/investigate?token=...`: a token signed with the app's secret for
+  that one purpose, naming one report and its one-time nonce, valid for
+  `GAMES_INVESTIGATE_TOKEN_HOURS` (72). The page needs a super admin's own session and only
+  reads; starting the investigation is a POST with a CSRF token bound to that admin and that
+  report, a same-origin check, and an atomic single use. A friend who has the link can do
+  nothing with it. The portal then asks the Session dispatch bus (`GAMES_DISPATCH_URL`,
+  bearer `GAMES_DISPATCH_TOKEN`) for a look-only investigation whose brief fences the report as
+  untrusted data; while those aren't set, the confirm is recorded and the brief is shown for
+  Mark to start by hand.
 - **Monitoring.** `/api/status/<slug>` answers 200 when the game is where it should be (or on its
   way) and 503 otherwise, for Uptime Kuma.
 
@@ -86,6 +100,13 @@ deployment's Secret, never in this repo.
 | `GAMES_RECONCILE_INTERVAL_SECONDS` | `60` | time between passes |
 | `GAMES_RECONCILER_DRY_RUN` | `false` | observe only: log and audit what it would scale, change nothing |
 | `GAMES_STOP_GRACE_MINUTES` | `5` | how long `/api/status` tolerates a game that is still stopping |
+| `GAMES_PUBLIC_URL` | `http://localhost:5173` | the site's address, for the link in report emails |
+| `GAMES_REPORT_EMAIL_TO` | empty | where issue reports are emailed; empty: not emailed |
+| `GAMES_SMTP_HOST`, `_PORT` | empty, `465` | SMTP server (465 implicit TLS, else STARTTLS), e.g. `smtp.gmail.com` |
+| `GAMES_SMTP_USERNAME`, `_PASSWORD` | empty | SMTP login (Gmail: the address and an app password); from the Secret |
+| `GAMES_SMTP_FROM` | the username | sender address |
+| `GAMES_INVESTIGATE_TOKEN_HOURS` | `72` | how long an "Investigate with an agent" link works |
+| `GAMES_DISPATCH_URL`, `_TOKEN` | empty | the dispatch bus route for look-only investigations; empty: show the brief instead |
 
 Google sign-in asks only for `openid email profile`, so the consent screen needs no test-user
 list; the portal's own manager lists decide who sees what.
@@ -162,6 +183,10 @@ can see or scale it; until then its status shows Unknown and `/api/status` answe
 | `PUT /api/admin/games/{slug}/managers` | super admin | `{"emails": [...]}` |
 | `GET /api/admin/audit?game=&limit=` | super admin | audit log, newest first |
 | `GET /api/admin/users` | super admin | who has signed in |
+| `POST /api/reports` | signed in | `{"text": "...", "game_slug": "minecraft" or null}`; rate-limited |
+| `GET /api/admin/reports` | super admin | issue reports, newest first |
+| `GET /api/reports/investigate?token=` | super admin | the report behind an email link, a CSRF token and the brief (no side effects) |
+| `POST /api/reports/{id}/investigate` | super admin | `{"token", "csrf"}`: use the link once and start the look-only investigation |
 
 Health rule for `/api/status`: should run → Running, or Starting / not yet scaled within the
 game's typical start minutes (ARK 10, Minecraft 3) after it was scaled up; should be off → Off,
@@ -173,7 +198,7 @@ cluster → 503.
 `users` (email, name, Google sub, last login, session version), `games` (slug, name,
 namespace, deployment, join address and steps, typical start minutes, last scale times),
 `game_managers` (game, email), `desired_states`, `audit_log` (who, what, when, from, to,
-detail).
+detail), `issue_reports` (reporter, game, text, email status, investigate link nonce and use).
 
 `desired_states` is a history: each change inserts a row and a game's current state is its
 newest row. `mode` is a plain string (`off`, `on_until` with `until`, `always_on`) checked by

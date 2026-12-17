@@ -110,3 +110,28 @@ class AuditLog(Base):
     from_value: Mapped[str | None] = mapped_column(Text)
     to_value: Mapped[str | None] = mapped_column(Text)
     detail: Mapped[str | None] = mapped_column(Text)
+
+
+class IssueReport(Base):
+    """A problem a signed-in friend reported. Emailed to Mark; he may start a look-only agent
+    investigation from the email's link (app.services.reports)."""
+
+    __tablename__ = "issue_reports"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, index=True
+    )
+    reporter_email: Mapped[str] = mapped_column(String(320), index=True)
+    # The game it is about (slug, not a key, like the audit log), or None for the site itself.
+    game_slug: Mapped[str | None] = mapped_column(String(64))
+    text: Mapped[str] = mapped_column(Text)
+    # sent | failed | not_configured
+    email_status: Mapped[str] = mapped_column(String(32), default="not_configured")
+    # The investigate link's one-time secret part; cleared state lives in the columns below.
+    token_nonce: Mapped[str] = mapped_column(String(64), unique=True)
+    investigated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    investigated_by: Mapped[str | None] = mapped_column(String(320))
+    # dispatched | not_configured | failed, and what the bus said (no secrets).
+    dispatch_status: Mapped[str | None] = mapped_column(String(32))
+    dispatch_detail: Mapped[str | None] = mapped_column(Text)

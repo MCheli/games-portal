@@ -6,6 +6,7 @@ import { api } from '@/api/client'
 const games = ref([])
 const audit = ref([])
 const users = ref([])
+const issueReports = ref([])
 const error = ref('')
 const saved = ref('')
 const drafts = reactive({})
@@ -42,14 +43,16 @@ function draftFor(g) {
 
 async function load() {
   try {
-    const [g, a, u] = await Promise.all([
+    const [g, a, u, r] = await Promise.all([
       api.get('/admin/games'),
       api.get('/admin/audit?limit=200'),
       api.get('/admin/users'),
+      api.get('/admin/reports'),
     ])
     games.value = g
     audit.value = a
     users.value = u
+    issueReports.value = r
     g.forEach(draftFor)
     error.value = ''
   } catch (e) {
@@ -245,6 +248,26 @@ const label = 'block label-pixel'
           </template>
         </form>
       </div>
+    </section>
+
+    <section>
+      <h2 class="pixel mb-3 text-xs text-neon-cyan">Issue reports</h2>
+      <ul class="panel divide-y divide-line" data-test="admin-reports">
+        <li v-for="r in issueReports" :key="r.id" class="px-4 py-3 text-sm">
+          <div class="flex flex-wrap gap-x-2">
+            <span class="text-muted">#{{ r.id }} · {{ when(r.created_at) }}</span>
+            <span class="font-medium">{{ r.reporter_email }}</span>
+            <span v-if="r.game" class="text-muted">· {{ r.game }}</span>
+            <span class="ml-auto text-xs text-muted"
+              >email {{ r.email_status.replaceAll('_', ' ') }}<template v-if="r.dispatch_status">
+                · agent {{ r.dispatch_status.replaceAll('_', ' ') }}</template
+              ></span
+            >
+          </div>
+          <p class="mt-1 whitespace-pre-wrap break-words text-text/90">{{ r.text }}</p>
+        </li>
+        <li v-if="!issueReports.length" class="px-4 py-2 text-sm text-muted">No reports.</li>
+      </ul>
     </section>
 
     <section>
