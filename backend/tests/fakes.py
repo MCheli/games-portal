@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-from app.services.kube import DeploymentStatus, KubeError
+from app.services.kube import DeploymentStatus, KubeError, PodInfo
 
 
 @dataclass
@@ -21,6 +21,10 @@ class FakeKube:
     calls: list[tuple[str, str, str]] = field(default_factory=list)
     fail_reads: set[tuple[str, str]] = field(default_factory=set)
     fail_writes: set[tuple[str, str]] = field(default_factory=set)
+    # namespace -> pods, and (namespace, pod) -> raw log text, for the log panel.
+    pods: dict[str, list[PodInfo]] = field(default_factory=dict)
+    logs: dict[tuple[str, str], str] = field(default_factory=dict)
+    fail_logs: set[str] = field(default_factory=set)
 
     def add(self, namespace: str, name: str, replicas: int = 1, ready: int | None = None):
         dep = FakeDeployment(replicas, replicas, replicas if ready is None else ready)
@@ -39,7 +43,11 @@ class FakeKube:
         self.calls.append(("get_deployment", namespace, name))
         d = self._get(namespace, name)
         return DeploymentStatus(
-            d.spec_replicas, d.replicas, d.ready_replicas, d.terminating_replicas
+            d.spec_replicas,
+            d.replicas,
+            d.ready_replicas,
+            d.terminating_replicas,
+            selector=(("app.kubernetes.io/name", name),),
         )
 
     def get_scale(self, namespace: str, name: str) -> int:
@@ -53,6 +61,18 @@ class FakeKube:
         d = self._get(namespace, name)
         d.spec_replicas = replicas
         # The pod doesn't come or go at once: status catches up later (see settle()).
+
+    def list_pods(self, namespace: str, selector: dict[str, str]) -> list[PodInfo]:
+        self.calls.append(
+            ("list_pods", namespace, ",".join(f"{k}={v}" for k, v in selector.items()))
+        )
+        if namespace in self.fail_logs:
+            raise KubeError(f"LIST pods {namespace}: HTTP 403 Forbidden")
+        return list(self.pods.get(namespace, []))
+
+    def read_log(self, namespace: str, pod: str, container: str) -> str:
+        self.calls.append(("read_log", namespace, pod))
+        return self.logs.get((namespace, pod), "")
 
     def settle(self, namespace: str, name: str) -> None:
         d = self.deployments[(namespace, name)]
