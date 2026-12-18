@@ -63,7 +63,7 @@ themselves for as long as they need, and it turns itself off afterwards.
   It runs migrations, then uvicorn as a non-root user.
 - **Platform:** k3s on the R630, deployed GitOps-style with Argo CD. CI builds and pushes
   `:latest` and `:<sha>` from `main`, and Argo CD Image Updater rolls it out. Secrets
-  (Google client, SMTP, JWT key, admin list) come from an External Secrets-managed Secret,
+  (Google client, email token, JWT key, admin list) come from an External Secrets-managed Secret,
   never from this repo.
 - **Least-privilege scaling.** The portal's ServiceAccount has a Role in each game's
   namespace. The Role is pinned by `resourceNames` to that game's Deployment and allows only
@@ -130,8 +130,11 @@ deployment's Secret, never in this repo.
 | `GAMES_STOP_GRACE_MINUTES` | `5` | how long `/api/status` tolerates a game that is still stopping |
 | `GAMES_PUBLIC_URL` | `http://localhost:5173` | the site's address, for the link in report emails |
 | `GAMES_REPORT_EMAIL_TO` | empty | where issue reports are emailed; empty: not emailed |
+| `GAMES_CF_EMAIL_TOKEN` | empty | Cloudflare account API token (Email Sending: Edit); set, reports go through Cloudflare's Email Service REST API instead of SMTP; from the Secret |
+| `GAMES_CF_ACCOUNT_ID` | Mark's account | Cloudflare account that sends |
+| `GAMES_CF_EMAIL_FROM`, `_FROM_NAME` | `games@markcheli.com`, `Games portal` | sender (its domain needs Cloudflare Email Routing or Email Sending) |
 | `GAMES_SMTP_HOST`, `_PORT` | empty, `465` | SMTP server (465 implicit TLS, else STARTTLS), e.g. `smtp.gmail.com` |
-| `GAMES_SMTP_USERNAME`, `_PASSWORD` | empty | SMTP login (Gmail: the address and an app password); from the Secret |
+| `GAMES_SMTP_USERNAME`, `_PASSWORD` | empty | SMTP login, the fallback when no Cloudflare token (Gmail: the address and an app password); from the Secret |
 | `GAMES_SMTP_FROM` | the username | sender address |
 | `GAMES_INVESTIGATE_TOKEN_HOURS` | `72` | how long an "Investigate with an agent" link works |
 | `GAMES_DISPATCH_URL`, `_TOKEN` | empty | the dispatch bus route for look-only investigations; empty: show the brief instead |
