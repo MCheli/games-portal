@@ -1,7 +1,7 @@
 <template>
   <main class="mx-auto max-w-2xl px-6 py-10 text-text">
     <h1 class="neon-title text-lg">Privacy policy</h1>
-    <p class="mt-1 text-sm text-muted">Mark's Games (games.markcheli.com). Last updated 17 December 2026.</p>
+    <p class="mt-1 text-sm text-muted">Mark's Games (games.markcheli.com). Last updated 18 December 2026.</p>
 
     <div class="mt-6 space-y-4 leading-relaxed">
       <p>
@@ -41,7 +41,12 @@
       </ul>
       <p>
         Two cookies are used: one keeps you signed in, and one keeps the sign-in with Google
-        secure while it happens. There are no ads, trackers or analytics.
+        secure while it happens. There are no ads or trackers.
+      </p>
+      <p>
+        The site is reached through Cloudflare, which adds its small Web Analytics script to each
+        page. It tells Mark's Cloudflare account which pages were opened and how fast they loaded,
+        and sets no cookies. Mark sees only totals, not who opened which page.
       </p>
 
       <h2 class="pixel pt-4 text-xs text-neon-cyan">Who sees it</h2>
