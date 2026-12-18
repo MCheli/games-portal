@@ -73,10 +73,20 @@ class Settings(BaseSettings):
     # The site's own address, for links in emails (the investigate button).
     PUBLIC_URL: str = "http://localhost:5173"
 
-    # Issue reports (app/services/reports.py). Email goes out over SMTP with TLS (port 465,
-    # implicit TLS; 587 uses STARTTLS). Unset host or password: reports are still stored and
-    # shown to super admins, just not emailed.
+    # Issue reports (app/services/reports.py). With CF_EMAIL_TOKEN set, email goes out through
+    # Cloudflare's Email Service REST API; otherwise over SMTP with TLS (port 465, implicit TLS;
+    # 587 uses STARTTLS). Neither configured: reports are still stored and shown to super
+    # admins, just not emailed.
     REPORT_EMAIL_TO: str = ""
+    # Cloudflare Email Service: an account API token with Email Sending: Edit only. Sends to
+    # verified destination addresses are free; the sender must be on a domain with Email
+    # Routing (markcheli.com).
+    CF_EMAIL_TOKEN: str = ""
+    CF_ACCOUNT_ID: str = "03fc0a130c2b015a68c69d62ee458a10"
+    CF_EMAIL_FROM: str = "games@markcheli.com"
+    CF_EMAIL_FROM_NAME: str = "Games portal"
+    CF_API_BASE: str = "https://api.cloudflare.com/client/v4"
+    CF_EMAIL_TIMEOUT_SECONDS: float = 15.0
     SMTP_HOST: str = ""
     SMTP_PORT: int = 465
     SMTP_USERNAME: str = ""
@@ -105,8 +115,17 @@ class Settings(BaseSettings):
         return frozenset(e.strip().lower() for e in self.SUPER_ADMINS.split(",") if e.strip())
 
     @property
+    def email_provider(self) -> str | None:
+        """Cloudflare when its token and account are set, else SMTP when that is, else None."""
+        if self.CF_EMAIL_TOKEN and self.CF_ACCOUNT_ID and self.CF_EMAIL_FROM:
+            return "cloudflare"
+        if self.SMTP_HOST and self.SMTP_PASSWORD:
+            return "smtp"
+        return None
+
+    @property
     def email_configured(self) -> bool:
-        return bool(self.SMTP_HOST and self.SMTP_PASSWORD and self.REPORT_EMAIL_TO)
+        return bool(self.REPORT_EMAIL_TO and self.email_provider)
 
     @property
     def dispatch_configured(self) -> bool:

@@ -112,10 +112,16 @@ async def create_report(
             report, game.display_name if game else None, reports.investigate_url(report)
         )
         try:
-            await asyncio.to_thread(reports.send_email, msg)
+            sent = await asyncio.to_thread(reports.send_email, msg)
             report.email_status = "sent"
-        except Exception as exc:  # noqa: BLE001 - SMTP, TLS and socket errors
-            logger.error("report %s: email failed: %s", report.id, type(exc).__name__)
+            logger.info(
+                "report %s: emailed via %s%s",
+                report.id,
+                getattr(sent, "provider", settings.email_provider),
+                f" (message_id {sent.message_id})" if getattr(sent, "message_id", "") else "",
+            )
+        except Exception as exc:  # noqa: BLE001 - Cloudflare, SMTP, TLS and socket errors
+            logger.error("report %s: email failed: %s: %s", report.id, type(exc).__name__, exc)
             report.email_status = "failed"
         await db.commit()
     return {"id": report.id, "emailed": report.email_status == "sent"}

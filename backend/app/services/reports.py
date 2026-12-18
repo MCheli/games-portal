@@ -153,7 +153,11 @@ expires in {hours} hours):
 """
     msg = EmailMessage()
     msg["Subject"] = subject_for(report, game_name)
-    msg["From"] = formataddr(("Games portal", settings.SMTP_FROM or settings.SMTP_USERNAME))
+    if settings.email_provider == "cloudflare":
+        sender = formataddr((settings.CF_EMAIL_FROM_NAME, settings.CF_EMAIL_FROM))
+    else:
+        sender = formataddr(("Games portal", settings.SMTP_FROM or settings.SMTP_USERNAME))
+    msg["From"] = sender
     msg["To"] = settings.REPORT_EMAIL_TO
     msg["Message-ID"] = make_msgid(domain="games.markcheli.com")
     msg.set_content(text)
@@ -161,8 +165,118 @@ expires in {hours} hours):
     return msg
 
 
-def send_email(msg: EmailMessage) -> None:
-    """Blocking SMTP send (call it in a thread). TLS always: implicit on 465, STARTTLS else."""
+class EmailSendError(RuntimeError):
+    """Cloudflare refused or failed the send. The message is safe to log (never the token)."""
+
+    def __init__(self, message: str, *, status: int | None = None, codes: tuple[int, ...] = ()):
+        super().__init__(message)
+        self.status = status
+        self.codes = codes
+
+
+@dataclass(frozen=True)
+class SendResult:
+    provider: str  # cloudflare | smtp
+    status: int | None = None  # Cloudflare's HTTP status
+    message_id: str = ""
+
+
+# What the Cloudflare codes we have met mean, for the log line.
+CF_ERROR_HINTS = {
+    10204: "the sender's domain isn't configured for Email Sending (use a sender on markcheli.com)",
+    10208: "this plan only sends to verified destination addresses (verify the recipient)",
+    10105: "the account isn't entitled to Email Sending",
+    10101: "the API token is missing or invalid",
+    10102: "the API token lacks Email Sending permission",
+}
+
+
+def send_email(msg: EmailMessage) -> SendResult:
+    """Blocking send (call it in a thread): Cloudflare's Email Service when its token is set,
+    SMTP otherwise. Raises on failure; logs the outcome (never the token)."""
+    if settings.email_provider == "cloudflare":
+        return send_cloudflare(msg)
+    send_smtp(msg)
+    logger.info("email sent via smtp to %s", msg["To"])
+    return SendResult("smtp")
+
+
+def _part(msg: EmailMessage, subtype: str) -> str | None:
+    body = msg.get_body(preferencelist=(subtype,))
+    return body.get_content() if body is not None else None
+
+
+def cloudflare_payload(msg: EmailMessage) -> dict:
+    """The JSON body for POST /accounts/{id}/email/sending/send, built from the MIME message."""
+    payload: dict = {
+        "to": [a.strip() for a in str(msg["To"]).split(",") if a.strip()],
+        "from": {"address": settings.CF_EMAIL_FROM, "name": settings.CF_EMAIL_FROM_NAME},
+        "subject": str(msg["Subject"]),
+    }
+    for subtype in ("plain", "html"):
+        content = _part(msg, subtype)
+        if content is not None:
+            payload["text" if subtype == "plain" else "html"] = content
+    return payload
+
+
+def send_cloudflare(msg: EmailMessage) -> SendResult:
+    import httpx2
+
+    url = (
+        f"{settings.CF_API_BASE.rstrip('/')}/accounts/{settings.CF_ACCOUNT_ID}"
+        "/email/sending/send"
+    )
+    payload = cloudflare_payload(msg)
+    try:
+        with httpx2.Client(timeout=settings.CF_EMAIL_TIMEOUT_SECONDS) as client:
+            r = client.post(
+                url, headers={"Authorization": f"Bearer {settings.CF_EMAIL_TOKEN}"}, json=payload
+            )
+    except Exception as exc:  # noqa: BLE001 - connection errors and the like
+        logger.error("email via cloudflare failed: %s", type(exc).__name__)
+        raise EmailSendError(f"couldn't reach Cloudflare ({type(exc).__name__})") from None
+    try:
+        data = r.json()
+    except ValueError:
+        data = {}
+    if not isinstance(data, dict):
+        data = {}
+    result = data.get("result") if isinstance(data.get("result"), dict) else {}
+    if r.status_code == 200 and data.get("success") is True:
+        message_id = str(result.get("message_id") or "")
+        bounced = list(result.get("permanent_bounces") or [])
+        logger.info(
+            "email sent via cloudflare: HTTP %s, message_id %s, delivered %s, queued %s, "
+            "bounced %s",
+            r.status_code,
+            message_id or "-",
+            len(result.get("delivered") or []),
+            len(result.get("queued") or []),
+            len(bounced),
+        )
+        if bounced and not (result.get("delivered") or result.get("queued")):
+            raise EmailSendError("every recipient bounced permanently", status=r.status_code)
+        return SendResult("cloudflare", r.status_code, message_id)
+    errors = [e for e in data.get("errors") or [] if isinstance(e, dict)]
+    codes = tuple(int(e["code"]) for e in errors if isinstance(e.get("code"), int))
+    described = "; ".join(
+        f"{e.get('code')} {e.get('message', '')}".strip()
+        + (f" ({CF_ERROR_HINTS[e['code']]})" if e.get("code") in CF_ERROR_HINTS else "")
+        for e in errors
+    )
+    logger.error(
+        "email via cloudflare failed: HTTP %s: %s", r.status_code, described or "no error detail"
+    )
+    raise EmailSendError(
+        f"Cloudflare answered HTTP {r.status_code}: {described or 'no error detail'}",
+        status=r.status_code,
+        codes=codes,
+    )
+
+
+def send_smtp(msg: EmailMessage) -> None:
+    """Blocking SMTP send. TLS always: implicit on 465, STARTTLS else."""
     context = ssl.create_default_context()
     timeout = settings.SMTP_TIMEOUT_SECONDS
     if settings.SMTP_PORT == 465:
