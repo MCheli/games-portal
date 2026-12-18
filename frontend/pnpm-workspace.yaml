@@ -1,0 +1,7 @@
+# Security floors for transitive dev dependencies (Dependabot alerts 1-4, Dec 18 2026).
+# @vue/test-utils -> js-beautify 2.0.3 (latest) still asks for glob ^13 and editorconfig ^3
+# (minimatch 10). The floors are each advisory's first patched version; remove them once
+# js-beautify depends on glob >= 14.0.6 and minimatch >= 11.0.8 itself.
+overrides:
+  "glob@<14.0.6": "^14.0.6"
+  "minimatch@<11.0.8": "^11.0.8"
