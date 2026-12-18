@@ -135,3 +135,6 @@ class IssueReport(Base):
     # dispatched | not_configured | failed, and what the bus said (no secrets).
     dispatch_status: Mapped[str | None] = mapped_column(String(32))
     dispatch_detail: Mapped[str | None] = mapped_column(Text)
+    # The agent's finding (its final report), polled from the dispatch bus once it finished.
+    finding: Mapped[str | None] = mapped_column(Text)
+    finding_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
