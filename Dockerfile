@@ -8,7 +8,7 @@ FROM node:26.15.0-alpine@sha256:df75aada7d777a1df91caffb68473c444bd6c9704280d878
 WORKDIR /app/frontend
 # pnpm only in this stage (package.json's packageManager version); the runtime has no Node.
 RUN npm install -g pnpm@12.29.0 --no-audit --no-fund
-COPY frontend/package.json frontend/pnpm-lock.yaml ./
+COPY frontend/package.json frontend/pnpm-lock.yaml frontend/pnpm-workspace.yaml ./
 RUN pnpm install --frozen-lockfile
 COPY frontend/ ./
 RUN pnpm build
