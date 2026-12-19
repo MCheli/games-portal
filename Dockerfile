@@ -1,10 +1,11 @@
 # syntax=docker/dockerfile:1.7
-# Versions and digests looked up at the source on 2026-12-16: node 26.15.0 (current LTS line,
-# nodejs.org/dist/index.json), pnpm 12.29.0 (npm registry), python 3.11.18 (same as the tasks
-# app), uv 0.13.17 (PyPI). Digests from Docker Hub / ghcr.io manifests.
+# Versions and digests looked up at the source on 2026-12-16: pnpm 12.29.0 (npm registry),
+# python 3.11.18 (same as the tasks app), uv 0.13.17 (PyPI). Digests from Docker Hub / ghcr.io
+# manifests. 2026-12-19: node 26.15.1 (the Dec 17 security release) and the python
+# 3.11.18-slim digest rebuilt that day.
 
 # ---- Stage 1: build the Vue frontend ----
-FROM node:26.15.0-alpine@sha256:df75aada7d777a1df91caffb68473c444bd6c9704280d878e6d66b4f638a58d3 AS frontend-build
+FROM node:26.15.1-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS frontend-build
 WORKDIR /app/frontend
 # pnpm only in this stage (package.json's packageManager version); the runtime has no Node.
 RUN npm install -g pnpm@12.29.0 --no-audit --no-fund
@@ -14,7 +15,7 @@ COPY frontend/ ./
 RUN pnpm build
 
 # ---- Stage 2: Python dependencies (build toolchain lives here only) ----
-FROM python:3.11.18-slim@sha256:7032841967d07aa3353905945dc186901c89b6b319c61425f4439f677a4a8a34 AS python-deps
+FROM python:3.11.18-slim@sha256:d53230baf257e695b3d3096b8bfe47bb24ebde171eb74b9d3c5164cf017849cf AS python-deps
 RUN apt-get update && apt-get install -y --no-install-recommends build-essential \
     && rm -rf /var/lib/apt/lists/*
 # uv.lock pins every library; uv is bind-mounted for this one step so it never lands in a layer.
@@ -31,7 +32,7 @@ RUN --mount=from=ghcr.io/astral-sh/uv:0.13.17@sha256:8378047194bd6f361220fb1a9af
 
 # ---- Stage 3: runtime (no compiler, no curl, no Node) ----
 # Same tag and digest as python-deps; bump them together.
-FROM python:3.11.18-slim@sha256:7032841967d07aa3353905945dc186901c89b6b319c61425f4439f677a4a8a34 AS runtime
+FROM python:3.11.18-slim@sha256:d53230baf257e695b3d3096b8bfe47bb24ebde171eb74b9d3c5164cf017849cf AS runtime
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PATH=/opt/venv/bin:$PATH
