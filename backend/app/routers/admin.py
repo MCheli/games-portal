@@ -14,7 +14,7 @@ from sqlalchemy.orm import selectinload
 from app.db.session import get_db
 from app.dependencies import require_super_admin
 from app.models import AuditLog, Game, GameManager, User, utcnow
-from app.services import desired
+from app.services import desired, invites
 from app.services.access import normalize_email
 
 router = APIRouter()
@@ -76,6 +76,10 @@ class ManagersIn(BaseModel):
     emails: list[EmailStr]
 
 
+class InviteIn(BaseModel):
+    email: EmailStr
+
+
 def _admin_game_json(game: Game) -> dict:
     return {
         "slug": game.slug,
@@ -108,6 +112,23 @@ def _audit(actor: str, slug: str, action: str, frm=None, to=None, detail=None) -
         to_value=to,
         detail=detail,
     )
+
+
+async def _send_invites(
+    db: AsyncSession, admin: User, game: Game, emails: list[str], *, resend: bool = False
+) -> list[dict]:
+    """Email each address its invite, after the save is committed, and audit each outcome.
+    A failed send never fails the request; the result goes back to the admin."""
+    results = []
+    for email in emails:
+        result = await invites.send(email, game.display_name)
+        action = "invite_sent" if result.sent else "invite_failed"
+        detail = ("resent by the admin; " if resend else "") + result.detail
+        db.add(_audit(admin.email, game.slug, action, to=email, detail=detail))
+        results.append(result.as_json())
+    if results:
+        await db.flush()
+    return results
 
 
 @router.get("/games")
@@ -146,8 +167,9 @@ async def create_game(
             detail="managers: " + (", ".join(emails) or "none"),
         )
     )
-    await db.flush()
-    return _admin_game_json(await _game(db, game.slug))
+    await db.commit()
+    sent = await _send_invites(db, admin, game, emails)
+    return _admin_game_json(await _game(db, game.slug)) | {"invites": sent}
 
 
 @router.patch("/games/{slug}")
@@ -179,6 +201,7 @@ async def set_managers(
     game = await _game(db, slug)
     old = {m.email for m in game.managers}
     new = {normalize_email(e) for e in payload.emails}
+    added: list[str] = []
     if old != new:
         game.managers = [m for m in game.managers if m.email in new] + [
             GameManager(email=e, added_by=admin.email) for e in sorted(new - old)
@@ -201,8 +224,27 @@ async def set_managers(
                 ),
             )
         )
-        await db.flush()
-    return _admin_game_json(await _game(db, slug))
+        await db.commit()
+    # Only addresses new to this list get an invite; re-saving the same list sends nothing.
+    sent = await _send_invites(db, admin, game, added)
+    return _admin_game_json(await _game(db, slug)) | {"invites": sent}
+
+
+@router.post("/games/{slug}/managers/invite")
+async def resend_invite(
+    slug: str,
+    payload: InviteIn,
+    admin: User = Depends(require_super_admin),
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    """Send one current manager their invite again (or for the first time, for managers added
+    before invites existed)."""
+    game = await _game(db, slug)
+    email = normalize_email(payload.email)
+    if email not in {m.email for m in game.managers}:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "That address doesn't manage this game")
+    (result,) = await _send_invites(db, admin, game, [email], resend=True)
+    return result
 
 
 @router.get("/audit")

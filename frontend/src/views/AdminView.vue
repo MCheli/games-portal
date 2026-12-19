@@ -9,6 +9,8 @@ const users = ref([])
 const issueReports = ref([])
 const error = ref('')
 const saved = ref('')
+const inviteProblems = ref([])
+const resending = ref('')
 const drafts = reactive({})
 const blank = () => ({
   slug: '',
@@ -60,16 +62,37 @@ async function load() {
   }
 }
 
+// What happened to the invite emails a save sent: one line per address.
+function inviteLines(invites = []) {
+  const sent = invites.filter((i) => i.status === 'sent').map((i) => i.email)
+  const problems = invites
+    .filter((i) => i.status !== 'sent')
+    .map((i) => `Invite email to ${i.email} couldn't be sent: ${i.detail || i.status}`)
+  return { sent: sent.length ? ` Invite emailed to ${sent.join(', ')}.` : '', problems }
+}
+
 async function run(fn, message) {
   saved.value = ''
+  inviteProblems.value = []
   try {
-    await fn()
+    const invites = await fn()
+    const lines = inviteLines(invites)
     error.value = ''
-    saved.value = message
+    saved.value = message + lines.sent
+    inviteProblems.value = lines.problems
     await load()
   } catch (e) {
     error.value = e.message
   }
+}
+
+function resendInvite(g, email) {
+  resending.value = `${g.slug}|${email}`
+  return run(async () => [
+    await api.post(`/admin/games/${g.slug}/managers/invite`, { email }),
+  ], `Resent the ${g.display_name} invite.`).finally(() => {
+    resending.value = ''
+  })
 }
 
 function saveGame(slug) {
@@ -83,19 +106,21 @@ function saveGame(slug) {
       join_steps: d.join_steps,
       typical_start_minutes: Number(d.typical_start_minutes),
     })
-    await api.put(`/admin/games/${slug}/managers`, { emails: parseEmails(d.managers) })
+    const r = await api.put(`/admin/games/${slug}/managers`, { emails: parseEmails(d.managers) })
+    return r.invites
   }, `Saved ${d.display_name}.`)
 }
 
 function addGame() {
   return run(async () => {
-    await api.post('/admin/games', {
+    const r = await api.post('/admin/games', {
       ...newGame,
       typical_start_minutes: Number(newGame.typical_start_minutes),
       managers: parseEmails(newGame.managers),
     })
     Object.assign(newGame, blank())
     showAdd.value = false
+    return r.invites
   }, 'Game added. It starts off.')
 }
 
@@ -119,7 +144,15 @@ const label = 'block label-pixel'
   <TopBar />
   <main class="mx-auto max-w-3xl space-y-6 px-4 py-5">
     <p v-if="error" class="notice notice--error">{{ error }}</p>
-    <p v-if="saved" class="notice notice--ok">{{ saved }}</p>
+    <p v-if="saved" class="notice notice--ok" data-test="admin-saved">{{ saved }}</p>
+    <p
+      v-for="p in inviteProblems"
+      :key="p"
+      class="notice notice--error"
+      data-test="invite-problem"
+    >
+      {{ p }}
+    </p>
 
     <section>
       <div class="mb-3 flex items-center justify-between">
@@ -238,7 +271,28 @@ const label = 'block label-pixel'
                 rows="4"
                 :class="input"
               ></textarea>
+              <span class="mt-1 block text-xs tracking-normal normal-case text-muted" style="font-family: var(--font-sans)"
+                >New addresses get an email saying they can now run this game.</span
+              >
             </label>
+            <ul
+              v-if="g.managers.length"
+              class="sm:col-span-2 divide-y divide-line text-sm"
+              data-test="manager-list"
+            >
+              <li v-for="m in g.managers" :key="m" class="flex items-center gap-3 py-1.5">
+                <span class="break-all">{{ m }}</span>
+                <button
+                  type="button"
+                  class="arcade-btn arcade-btn--cyan arcade-btn--sm ml-auto shrink-0"
+                  :disabled="!!resending"
+                  data-test="resend-invite"
+                  @click="resendInvite(g, m)"
+                >
+                  {{ resending === `${g.slug}|${m}` ? 'Sending…' : 'Resend invite' }}
+                </button>
+              </li>
+            </ul>
             <button
               type="submit"
               class="arcade-btn sm:col-span-2"

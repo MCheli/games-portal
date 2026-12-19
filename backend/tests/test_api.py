@@ -159,7 +159,8 @@ async def test_admin_adds_a_game_and_edits_managers(client_for, two_games, kube)
 
     audit = (await admin.get("/api/admin/audit?game=valheim")).json()
     actions = [a["action"] for a in audit]
-    assert actions[:3] == ["edit_connect_info", "managers", "managers"]
+    # Email is off in tests, so adding FRIEND records a failed invite (it never blocks the save).
+    assert actions[:4] == ["edit_connect_info", "managers", "invite_failed", "managers"]
     assert "game_added" in actions
     assert (await admin.post("/api/admin/games", json={})).status_code == 422
 
