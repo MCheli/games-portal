@@ -15,6 +15,7 @@ from starlette.middleware.sessions import SessionMiddleware
 
 from app.config import check_production_settings, settings
 from app.core.headers import SecurityHeadersMiddleware
+from app.core.origin import SameOriginWritesMiddleware
 from app.db.session import AsyncSessionLocal, engine
 from app.routers import admin, auth, games, health, reports
 from app.services import reconciler
@@ -80,6 +81,7 @@ app.add_middleware(
     https_only=settings.COOKIE_SECURE,
     same_site="lax",
 )
+app.add_middleware(SameOriginWritesMiddleware)
 app.add_middleware(SecurityHeadersMiddleware)
 
 
