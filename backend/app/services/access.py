@@ -62,3 +62,12 @@ async def people_by_game(db: AsyncSession, game_ids: list[int]) -> dict[int, lis
             }
         )
     return people
+
+
+async def names_for(db: AsyncSession, emails: list[str | None]) -> dict[str, str | None]:
+    """The Google display name stored for each of these addresses (lowercased keys)."""
+    wanted = {normalize_email(e) for e in emails if e and "@" in e}
+    if not wanted:
+        return {}
+    rows = await db.execute(select(User.email, User.name).where(User.email.in_(wanted)))
+    return {email.lower(): name for email, name in rows}
