@@ -360,6 +360,17 @@ const label = 'block label-pixel'
             >
           </div>
           <p class="mt-1 whitespace-pre-wrap break-words text-text/90">{{ r.text }}</p>
+          <div v-if="r.finding" class="mt-2 border-l-2 border-neon-cyan pl-3" data-test="report-finding">
+            <p class="text-xs text-muted">Agent finding · {{ when(r.finding_at) }}</p>
+            <p class="mt-1 whitespace-pre-wrap break-words text-text/90">{{ r.finding }}</p>
+          </div>
+          <p
+            v-else-if="r.dispatch_status === 'dispatched'"
+            class="mt-2 text-xs text-muted"
+            data-test="report-finding-pending"
+          >
+            Agent investigating; its finding shows here when it finishes.
+          </p>
         </li>
         <li v-if="!issueReports.length" class="px-4 py-2 text-sm text-muted">No reports.</li>
       </ul>

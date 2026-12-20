@@ -30,6 +30,8 @@ router = APIRouter()
 REPORT_LIMIT_HOUR = RateLimiter(limit=3, window_seconds=3600)
 REPORT_LIMIT_DAY = RateLimiter(limit=10, window_seconds=86400)
 REPORT_LIMIT_GLOBAL = RateLimiter(limit=20, window_seconds=3600)
+# How many running investigations one admin list asks the dispatch bus about (5 s each at most).
+POLL_PER_LIST = 3
 
 
 class ReportIn(BaseModel):
@@ -64,6 +66,8 @@ def _report_json(r: IssueReport) -> dict:
         "investigated_by": r.investigated_by,
         "dispatch_status": r.dispatch_status,
         "dispatch_detail": r.dispatch_detail,
+        "finding": r.finding,
+        "finding_at": r.finding_at.isoformat() if r.finding_at else None,
     }
 
 
@@ -133,8 +137,40 @@ async def list_reports(
     db: AsyncSession = Depends(get_db),
     limit: int = Query(default=50, ge=1, le=200),
 ) -> list[dict]:
+    await _poll_findings(db)
     rows = await db.scalars(select(IssueReport).order_by(IssueReport.id.desc()).limit(limit))
     return [_report_json(r) for r in rows]
+
+
+async def _poll_findings(db: AsyncSession) -> None:
+    """Fetch the finding of the newest few investigations still running (the bus keeps the
+    session's final report; nothing in the agent's pod can write here). Idempotent: once a
+    finding is stored the report is never asked about again."""
+    if not settings.dispatch_configured:
+        return
+    pending = await db.scalars(
+        select(IssueReport)
+        .where(IssueReport.dispatch_status == "dispatched", IssueReport.finding.is_(None))
+        .order_by(IssueReport.id.desc())
+        .limit(POLL_PER_LIST)
+    )
+    for report in list(pending):
+        found = await reports.fetch_finding(report)
+        if found is None or not found.finished:
+            continue
+        report.finding = found.text or f"(The session ended {found.state or 'without a report'}.)"
+        report.finding_at = reports.now_utc()
+        db.add(
+            AuditLog(
+                at=report.finding_at,
+                actor="session-dispatch",
+                game_slug=report.game_slug,
+                action="issue_finding",
+                to_value=found.state or None,
+                detail=f"report #{report.id}: finding stored ({len(report.finding)} characters)",
+            )
+        )
+    await db.flush()
 
 
 async def _from_link(db: AsyncSession, token: str, *, lock: bool = False) -> IssueReport:
@@ -206,6 +242,11 @@ async def investigate(
     result = await reports.dispatch(report, brief)
     report.dispatch_status = result.status
     report.dispatch_detail = result.detail
+    if result.status == "failed":
+        # Nothing started (a limit, or the bus was unreachable): release the link so Mark can
+        # try again later. The dispatch key stays the same, so a retry can't start two sessions.
+        report.investigated_at = None
+        report.investigated_by = None
     db.add(
         AuditLog(
             at=reports.now_utc(),
