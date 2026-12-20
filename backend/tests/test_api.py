@@ -57,6 +57,7 @@ async def test_manager_sees_and_runs_only_their_game(client_for, two_games):
     g = games[0]
     assert g["status"] == "off" and g["desired"]["mode"] == "off"
     assert g["connect_info"] == "minecraft.example.com"
+    assert g["started_at"] is None  # never scaled up yet
 
     r = await c.post("/api/games/minecraft/actions", json={"action": "on_for", "hours": 6})
     assert r.status_code == 200
@@ -254,8 +255,41 @@ async def test_auth_config_without_google(client_for):
     assert (await c.get("/api/auth/google/login")).status_code == 503
 
 
+async def test_google_login_shows_the_account_chooser_only_when_asked(client_for, monkeypatch):
+    from starlette.responses import RedirectResponse
+
+    from app.routers import auth
+
+    calls = []
+
+    class FakeGoogle:
+        async def authorize_redirect(self, request, redirect_uri, **kwargs):
+            calls.append(kwargs)
+            return RedirectResponse("https://accounts.google.com/o/oauth2/auth")
+
+    class FakeOAuth:
+        google = FakeGoogle()
+
+    monkeypatch.setattr(auth, "oauth_client", lambda: FakeOAuth())
+    c = await client_for(None)
+    assert (await c.get("/api/auth/google/login")).status_code == 307
+    assert (await c.get("/api/auth/google/login?choose=1")).status_code == 307
+    assert calls == [{}, {"prompt": "select_account"}]
+
+
 async def test_admin_users_list(client_for):
     admin = await client_for(ADMIN)
     await client_for(FRIEND)
     emails = [u["email"] for u in (await admin.get("/api/admin/users")).json()]
     assert ADMIN in emails and FRIEND in emails
+
+
+async def test_games_say_when_the_last_start_began(client_for, two_games, db):
+    from app.models import utcnow
+
+    _, mc = two_games
+    mc.last_scaled_up_at = utcnow() - timedelta(minutes=4)
+    await db.flush()
+    c = await client_for(FRIEND)
+    g = (await c.get("/api/games/minecraft")).json()
+    assert datetime.fromisoformat(g["started_at"]) == mc.last_scaled_up_at

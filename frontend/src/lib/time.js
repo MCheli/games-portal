@@ -25,13 +25,17 @@ export function describePlan(desired, now = Date.now()) {
   return desired.mode
 }
 
-/** "Wed 10:30 PM" for the end of a window, in the viewer's time zone. */
-export function formatUntil(iso) {
+/** "Wed 10:30 PM EST" for the end of a window, in Eastern time; more than six days away
+ * it gives the date instead ("Dec 28, 10:30 PM EST"), since a weekday alone is ambiguous. */
+export function formatUntil(iso, now = Date.now()) {
   if (!iso) return ''
-  return new Date(iso).toLocaleString(undefined, {
-    weekday: 'short',
+  const far = new Date(iso).getTime() - now > 6 * 86400 * 1000
+  return new Date(iso).toLocaleString('en-US', {
+    timeZone: 'America/New_York',
+    ...(far ? { month: 'short', day: 'numeric' } : { weekday: 'short' }),
     hour: 'numeric',
     minute: '2-digit',
+    timeZoneName: 'short',
   })
 }
 
@@ -44,7 +48,7 @@ export const STATUS_LABELS = {
 }
 
 // Mark's site runs on Eastern time; every clock time on it says so.
-export const SITE_TZ = 'America/New_York'
+export const SITE_TZ = 'America/New_York' // (formatUntil above uses the same zone)
 
 /** "3h ago", "2d ago", "just now", or "in 5m" for a time in the future. */
 export function formatAgo(iso, now = Date.now()) {

@@ -3,6 +3,7 @@ import { nextTick, onMounted, reactive, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import TopBar from '@/components/TopBar.vue'
 import { api } from '@/api/client'
+import { formatAgo, formatEastern } from '@/lib/time'
 
 const games = ref([])
 const audit = ref([])
@@ -72,9 +73,17 @@ function inviteLines(invites = []) {
   return { sent: sent.length ? ` Invite emailed to ${sent.join(', ')}.` : '', problems }
 }
 
-async function run(fn, message) {
+// Which request is running ('add' or a game's slug), and where its result shows: next to that
+// game's Save button, or at the top of the page ('top').
+const busy = ref('')
+const noteAt = ref('top')
+
+async function run(fn, message, where = 'top') {
   saved.value = ''
+  error.value = ''
   inviteProblems.value = []
+  noteAt.value = where
+  busy.value = where
   try {
     const invites = await fn()
     const lines = inviteLines(invites)
@@ -84,6 +93,8 @@ async function run(fn, message) {
     await load()
   } catch (e) {
     error.value = e.message
+  } finally {
+    busy.value = ''
   }
 }
 
@@ -91,13 +102,23 @@ function resendInvite(g, email) {
   resending.value = `${g.slug}|${email}`
   return run(async () => [
     await api.post(`/admin/games/${g.slug}/managers/invite`, { email }),
-  ], `Resent the ${g.display_name} invite.`).finally(() => {
+  ], `Resent the ${g.display_name} invite.`, g.slug).finally(() => {
     resending.value = ''
   })
 }
 
 function saveGame(slug) {
   const d = drafts[slug]
+  const game = games.value.find((g) => g.slug === slug)
+  const keep = new Set(parseEmails(d.managers).map((e) => e.toLowerCase()))
+  const removed = (game?.managers ?? []).filter((m) => !keep.has(m))
+  if (
+    removed.length &&
+    !window.confirm(
+      `Remove ${removed.join(', ')} from ${d.display_name}? They won't see it or be able to turn it on any more.`,
+    )
+  )
+    return
   return run(async () => {
     await api.patch(`/admin/games/${slug}`, {
       display_name: d.display_name,
@@ -109,7 +130,7 @@ function saveGame(slug) {
     })
     const r = await api.put(`/admin/games/${slug}/managers`, { emails: parseEmails(d.managers) })
     return r.invites
-  }, `Saved ${d.display_name}.`)
+  }, `Saved ${d.display_name}.`, slug)
 }
 
 function addGame() {
@@ -122,18 +143,13 @@ function addGame() {
     Object.assign(newGame, blank())
     showAdd.value = false
     return r.invites
-  }, 'Game added. It starts off.')
+  }, 'Game added. It starts off.', 'add')
 }
 
-const when = (iso) =>
-  iso
-    ? new Date(iso).toLocaleString(undefined, {
-        month: 'short',
-        day: 'numeric',
-        hour: 'numeric',
-        minute: '2-digit',
-      })
-    : 'never'
+// "Dec 19, 7:01 PM EST · 3h ago" (Eastern time).
+const when = (iso) => (iso ? `${formatEastern(iso)} · ${formatAgo(iso)}` : 'never')
+// Audit values like "on_until" in plain words.
+const words = (v) => (v == null ? '—' : String(v).replaceAll('_', ' '))
 
 const route = useRoute()
 // "All settings for this game" on a card links to /admin#game-<slug>.
@@ -152,8 +168,9 @@ const label = 'block label-pixel'
 <template>
   <TopBar />
   <main class="mx-auto max-w-3xl space-y-6 px-4 py-5">
-    <p v-if="error" class="notice notice--error">{{ error }}</p>
-    <p v-if="saved" class="notice notice--ok" data-test="admin-saved">{{ saved }}</p>
+    <template v-if="noteAt === 'top' || noteAt === 'add'">
+    <p v-if="error" class="notice notice--error" role="alert">{{ error }}</p>
+    <p v-if="saved" class="notice notice--ok" role="status" data-test="admin-saved">{{ saved }}</p>
     <p
       v-for="p in inviteProblems"
       :key="p"
@@ -162,6 +179,7 @@ const label = 'block label-pixel'
     >
       {{ p }}
     </p>
+    </template>
 
     <section>
       <div class="mb-3 flex items-center justify-between">
@@ -224,11 +242,8 @@ const label = 'block label-pixel'
           The portal also needs a Role in the game's namespace that lets it read and scale this
           Deployment (see the README).
         </p>
-        <button
-          type="submit"
-          class="arcade-btn sm:col-span-2"
-        >
-          Add game
+        <button type="submit" class="arcade-btn sm:col-span-2" :disabled="!!busy">
+          {{ busy === 'add' ? 'Adding…' : 'Add game' }}
         </button>
       </form>
 
@@ -306,9 +321,25 @@ const label = 'block label-pixel'
             <button
               type="submit"
               class="arcade-btn sm:col-span-2"
+              :disabled="!!busy"
+              data-test="admin-save"
             >
-              Save
+              {{ busy === g.slug ? 'Saving…' : 'Save' }}
             </button>
+            <div v-if="noteAt === g.slug" class="space-y-2 sm:col-span-2">
+              <p v-if="error" class="notice notice--error" role="alert">{{ error }}</p>
+              <p v-if="saved" class="notice notice--ok" role="status" data-test="admin-saved">
+                {{ saved }}
+              </p>
+              <p
+                v-for="p in inviteProblems"
+                :key="p"
+                class="notice notice--error"
+                data-test="invite-problem"
+              >
+                {{ p }}
+              </p>
+            </div>
           </template>
         </form>
       </div>
@@ -357,7 +388,7 @@ const label = 'block label-pixel'
             <span v-if="a.game" class="text-muted">· {{ a.game }}</span>
           </div>
           <div v-if="a.from || a.to" class="text-muted">
-            {{ a.from ?? '—' }} → {{ a.to ?? '—' }}
+            {{ words(a.from) }} → {{ words(a.to) }}
           </div>
           <div v-if="a.detail" class="text-xs text-muted">{{ a.detail }}</div>
         </li>

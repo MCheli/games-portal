@@ -1,5 +1,6 @@
 <script setup>
 import { onMounted, onUnmounted, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import GameCard from '@/components/GameCard.vue'
 import TopBar from '@/components/TopBar.vue'
 import { useGamesStore } from '@/stores/games'
@@ -8,7 +9,14 @@ import { useSessionStore } from '@/stores/session'
 const store = useGamesStore()
 const session = useSessionStore()
 const now = ref(Date.now())
+const router = useRouter()
 let poll = null
+
+async function switchAccount() {
+  await session.logout()
+  // The sign-in button then asks Google to show its account chooser.
+  router.push({ name: 'login', query: { choose: '1' } })
+}
 let tick = null
 
 function onVisible() {
@@ -36,7 +44,14 @@ onUnmounted(() => {
       <p class="label-pixel">Credits: unlimited</p>
     </div>
 
-    <p v-if="store.error" class="notice notice--error mb-4" role="alert">{{ store.error }}</p>
+    <p v-if="store.error" class="notice notice--error mb-4" role="alert" data-test="list-error">
+      Couldn't reach the games server: {{ store.error }}.
+      <template v-if="store.games.length">The cards show what it said last.</template>
+      It tries again every 15 seconds.
+      <button type="button" class="link-btn ml-1 underline" @click="store.refresh()">
+        Try now
+      </button>
+    </p>
     <p v-if="!store.loaded" class="pixel blink text-xs text-neon-cyan">LOADING…</p>
     <div
       v-else-if="store.games.length === 0"
@@ -49,6 +64,15 @@ onUnmounted(() => {
         >, but no game server has been shared with you yet.
       </p>
       <p class="mt-3 text-muted">Ask Mark for access and he'll add this email address.</p>
+      <p class="mt-3 text-muted">Signed in with a different Google account than the one Mark has?</p>
+      <button
+        type="button"
+        class="arcade-btn arcade-btn--ghost arcade-btn--sm mt-3"
+        data-test="switch-account"
+        @click="switchAccount"
+      >
+        Use another account
+      </button>
     </div>
     <div v-else class="grid gap-6 md:grid-cols-2">
       <GameCard
@@ -56,6 +80,8 @@ onUnmounted(() => {
         :key="g.slug"
         :game="g"
         :busy="!!store.busy[g.slug]"
+        :result="store.results[g.slug]"
+        :me="session.user?.email"
         :now="now"
         @act="(action, hours) => store.act(g.slug, action, hours)"
         @changed="store.refresh()"

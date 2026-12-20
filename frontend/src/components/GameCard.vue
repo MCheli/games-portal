@@ -3,12 +3,16 @@ import { computed, onUnmounted, ref, watch } from 'vue'
 import JoinPanel from '@/components/JoinPanel.vue'
 import LogPanel from '@/components/LogPanel.vue'
 import PeoplePanel from '@/components/PeoplePanel.vue'
-import { describePlan, formatUntil, STATUS_LABELS } from '@/lib/time'
+import { describePlan, formatAgo, formatEastern, formatUntil, STATUS_LABELS } from '@/lib/time'
 
 const props = defineProps({
   game: { type: Object, required: true },
   busy: { type: Boolean, default: false },
   now: { type: Number, default: () => Date.now() },
+  // What the last button did ({ ok, text }) or null.
+  result: { type: Object, default: null },
+  // The signed-in user's email, to say "you" in the last-change line.
+  me: { type: String, default: '' },
 })
 const emit = defineEmits(['act', 'changed'])
 
@@ -41,6 +45,29 @@ const tagline = computed(
       off: 'Standby. Press a button to power on.',
     })[props.game.status] ?? "Can't read the server right now.",
 )
+
+// How long a start has been going, against the game's usual start time.
+const startedMinutes = computed(() =>
+  props.game.started_at
+    ? Math.max(0, Math.floor((props.now - new Date(props.game.started_at).getTime()) / 60000))
+    : null,
+)
+const slowStart = computed(
+  () =>
+    startedMinutes.value != null &&
+    startedMinutes.value > Math.max(props.game.typical_start_minutes * 1.5, 5),
+)
+
+// Who changed the plan last, and when: "Timer set by jake@example.com · 1h ago".
+const lastChange = computed(() => {
+  const d = props.game.desired
+  if (!d?.set_at || !d.set_by) return ''
+  const who = d.set_by === props.me ? 'you' : d.set_by
+  const ago = formatAgo(d.set_at, props.now)
+  if (d.set_by === 'system') return `Turned off automatically when its time ran out · ${ago}`
+  const what = { off: 'Turned off', on_until: 'Timer set', always_on: 'Set to always on' }[d.mode]
+  return what ? `${what} by ${who} · ${ago}` : ''
+})
 
 // The CRT power-on effect: when a game goes from off/stopping to starting/running (seen by the
 // 15 s poll or right after a button), and right away when someone presses a turn-on button.
@@ -85,14 +112,32 @@ const customHours = ref('')
 function openCustom(action) {
   customFor.value = action
   customHours.value = ''
+  customError.value = ''
   customOpen.value = true
 }
 
+const customError = ref('')
+const customLabel = computed(
+  () =>
+    ({ on_for: 'Turn on for', extend: 'Extend by', off_after: 'Turn off after' })[
+      customFor.value
+    ],
+)
+
 function submitCustom() {
   const hours = Number(customHours.value)
-  if (!Number.isFinite(hours) || hours <= 0) return
+  if (customHours.value === '' || !Number.isFinite(hours) || hours < 0.25 || hours > 720) {
+    customError.value = 'Enter a number of hours from 0.25 (15 minutes) to 720 (30 days).'
+    return
+  }
+  customError.value = ''
   act(customFor.value, hours)
   customOpen.value = false
+}
+
+function cancelCustom() {
+  customOpen.value = false
+  customError.value = ''
 }
 
 function turnOffNow() {
@@ -127,16 +172,35 @@ function turnOffNow() {
         <p class="crt text-2xl leading-none text-white" data-test="plan">
           <span>{{ plan }}</span>
           <template v-if="mode === 'on_until'">
-            <span class="text-muted"> · off at {{ formatUntil(game.desired.until) }}</span>
+            <span class="text-muted" :title="formatEastern(game.desired.until)">
+              · off at {{ formatUntil(game.desired.until, now) }}</span
+            >
           </template>
         </p>
         <p v-if="!livePhase" class="mt-1.5 text-sm text-muted">{{ tagline }}</p>
         <div v-if="game.status === 'starting'" class="mt-3">
           <div class="loading-bar" aria-hidden="true"></div>
-          <p class="mt-2 text-sm text-neon-amber">
+          <p class="mt-2 text-sm text-neon-amber" data-test="start-progress">
+            <template v-if="startedMinutes != null"
+              >Started {{ startedMinutes < 1 ? 'just now' : `${startedMinutes} min ago` }} ·
+            </template>
             Usually ready in about {{ game.typical_start_minutes }} minutes.
           </p>
+          <p v-if="slowStart" class="mt-1 text-sm text-neon-amber" data-test="slow-start">
+            Taking longer than usual. The server log below shows what it's doing.
+          </p>
         </div>
+        <p v-else-if="game.status === 'stopping'" class="mt-2 text-sm text-neon-amber">
+          Saving the world first; this usually takes a minute or two.
+        </p>
+        <p
+          v-if="lastChange"
+          class="mt-2 text-xs text-muted"
+          :title="formatEastern(game.desired.set_at)"
+          data-test="last-change"
+        >
+          {{ lastChange }}
+        </p>
       </div>
 
       <LogPanel
@@ -197,9 +261,12 @@ function turnOffNow() {
       <form
         v-if="customOpen"
         class="flex flex-wrap items-center gap-2 rounded-lg border border-line bg-ink p-2"
+        novalidate
+        data-test="custom-form"
         @submit.prevent="submitCustom"
+        @keydown.esc="cancelCustom"
       >
-        <label class="sr-only" :for="`hours-${game.slug}`">Hours</label>
+        <label class="label-pixel w-full" :for="`hours-${game.slug}`">{{ customLabel }}</label>
         <input
           :id="`hours-${game.slug}`"
           v-model="customHours"
@@ -210,11 +277,22 @@ function turnOffNow() {
           step="0.25"
           placeholder="Hours"
           class="field mt-0 w-24"
+          :aria-invalid="customError ? 'true' : undefined"
+          :aria-describedby="customError ? `hours-err-${game.slug}` : undefined"
           autofocus
         />
         <span class="text-sm text-muted">hours</span>
         <button type="submit" :disabled="busy" class="arcade-btn arcade-btn--sm ml-auto">OK</button>
-        <button type="button" class="link-btn" @click="customOpen = false">Cancel</button>
+        <button type="button" class="link-btn" @click="cancelCustom">Cancel</button>
+        <p
+          v-if="customError"
+          :id="`hours-err-${game.slug}`"
+          class="w-full text-sm text-neon-red"
+          role="alert"
+          data-test="custom-error"
+        >
+          {{ customError }}
+        </p>
       </form>
 
       <div class="mt-auto grid grid-cols-2 gap-2 pt-1">
@@ -241,6 +319,18 @@ function turnOffNow() {
           Turn off now
         </button>
       </div>
+      <p v-if="busy" class="blink text-sm text-muted" role="status" data-test="act-busy">
+        Sending…
+      </p>
+      <p
+        v-else-if="result"
+        class="notice"
+        :class="result.ok ? 'notice--ok' : 'notice--error'"
+        :role="result.ok ? 'status' : 'alert'"
+        data-test="act-result"
+      >
+        {{ result.text }}
+      </p>
     </div>
   </article>
 </template>

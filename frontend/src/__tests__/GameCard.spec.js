@@ -101,4 +101,63 @@ describe('GameCard', () => {
     const w = mount(GameCard, { props: { game: g, now } })
     expect(w.find('[data-test=join]').exists()).toBe(false)
   })
+
+  it('says how long a start has been going, and when it is slow', async () => {
+    const desired = { mode: 'always_on', wants_running: true }
+    const g = { ...game(desired, 'starting'), started_at: '2026-12-16T19:58:00Z' }
+    const w = mount(GameCard, { props: { game: g, now } })
+    expect(w.get('[data-test=start-progress]').text()).toContain('Started 2 min ago')
+    expect(w.find('[data-test=slow-start]').exists()).toBe(false)
+    await w.setProps({ game: { ...g, started_at: '2026-12-16T19:40:00Z' } })
+    expect(w.get('[data-test=slow-start]').text()).toContain('Taking longer than usual')
+  })
+
+  it('says who changed the plan last and how long ago', async () => {
+    const desired = {
+      mode: 'on_until',
+      until: '2026-12-17T02:00:00Z',
+      wants_running: true,
+      set_by: 'jake@example.com',
+      set_at: '2026-12-16T19:00:00Z',
+    }
+    const w = mount(GameCard, { props: { game: game(desired, 'running'), now } })
+    expect(w.get('[data-test=last-change]').text()).toBe('Timer set by jake@example.com · 1h ago')
+    await w.setProps({ me: 'jake@example.com' })
+    expect(w.get('[data-test=last-change]').text()).toBe('Timer set by you · 1h ago')
+    const off = { mode: 'off', wants_running: false, set_by: 'system', set_at: desired.set_at }
+    await w.setProps({ game: game(off) })
+    expect(w.get('[data-test=last-change]').text()).toContain('Turned off automatically')
+  })
+
+  it('shows the end time in Eastern time', () => {
+    const desired = { mode: 'on_until', until: '2026-12-17T02:00:00Z', wants_running: true }
+    const w = mount(GameCard, { props: { game: game(desired, 'running'), now } })
+    expect(w.get('[data-test=plan]').text()).toContain('off at Wed, 9:00 PM EST')
+  })
+
+  it('labels the custom hours field and explains a bad number instead of ignoring it', async () => {
+    const w = mount(GameCard, { props: { game: game({ mode: 'off', wants_running: false }), now } })
+    await w.get('button.arcade-btn--ghost').trigger('click')
+    const form = w.get('[data-test=custom-form]')
+    expect(form.get('label').text()).toBe('Turn on for')
+    await form.get('input').setValue('0')
+    await form.trigger('submit')
+    expect(w.get('[data-test=custom-error]').text()).toContain('from 0.25')
+    expect(w.emitted('act')).toBeUndefined()
+    await form.get('input').setValue('2.5')
+    await form.trigger('submit')
+    expect(w.emitted('act')).toEqual([['on_for', 2.5]])
+    expect(w.find('[data-test=custom-form]').exists()).toBe(false)
+  })
+
+  it('shows that a button is working, then what it did, on the card itself', async () => {
+    const g = game({ mode: 'off', wants_running: false })
+    const w = mount(GameCard, { props: { game: g, now, busy: true } })
+    expect(w.get('[data-test=act-busy]').text()).toBe('Sending…')
+    await w.setProps({ busy: false, result: { ok: false, text: "That didn't work: nope" } })
+    const note = w.get('[data-test=act-result]')
+    expect(note.text()).toBe("That didn't work: nope")
+    expect(note.attributes('role')).toBe('alert')
+  })
 })
+
