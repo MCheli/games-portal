@@ -59,3 +59,12 @@ Mark's decision on design choice 1 ([#20](https://github.com/MCheli/games-portal
 |---|---|---|---|
 | A manager's view of a timer someone else set | `after/04-home-admin-running-and-off-desktop.png` showed "Timer set by jake@example.com" | [desktop](after/19-who-changed-it-manager-view-desktop.png) | [phone](after/19-who-changed-it-manager-view-phone.png) |
 | Admin's view (name on the line, address on hover) | the same | [desktop](after/19-who-changed-it-admin-view-desktop.png) | [phone](after/19-who-changed-it-admin-view-phone.png) |
+
+## Follow-up, 20 Dec: invite messages instead of invite email
+
+Mark: "Let's drop the direct email and instead have it give us a message that we can then just send." ([#21](https://github.com/MCheli/games-portal/pull/21), main a2ce1ec.) The site no longer emails invites. Each person's row has **Invite message** (replacing "Resend invite"), and adding someone shows theirs right away, with **Copy message**. The text names every game that address can run. Fixture data; locally the link reads `http://localhost:5173`, and on the live site it is https://games.markcheli.com.
+
+| State | Desktop | Phone |
+|---|---|---|
+| Invite message open in a card's "Who can run this" panel | [desktop](after/20-invite-message-card-desktop.png) | [phone](after/20-invite-message-card-phone.png) |
+| Invite message open on the admin page | [desktop](after/21-invite-message-admin-page-desktop.png) | [phone](after/21-invite-message-admin-page-phone.png) |
