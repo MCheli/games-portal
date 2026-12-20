@@ -19,12 +19,11 @@ themselves for as long as they need, and it turns itself off afterwards.
   they only see the games whose manager list includes their email. Super admins manage every
   game, edit the manager lists, and read the audit log. Everyone else is asked to request
   access.
-- **Invite email.** An address newly added to a game's manager list (on save or when a game is
-  added) gets one short email saying it can now turn that game on and off, signed in with that
-  Google address. Re-saving the same list sends nothing. A failed send never blocks the save:
-  it is logged, audited (`invite_failed`) and shown on the admin page. Each current manager has
-  a "Resend invite" button (super admin only, audited). On Cloudflare's Workers Free plan only
-  verified destination addresses receive it; others fail with Cloudflare code 10208.
+- **Invite messages, sent by a person.** The site doesn't email invites. After adding someone,
+  and from each person's "Invite message" button (on the game card's "Who can run this" panel
+  and on the admin page), it writes a short plain-text message to copy and send yourself: every
+  game that address can run, the site's link, that they sign in with Google using exactly that
+  address, and how to turn a game on. Super admins only.
 - **Timers and always-on.** Turn a game on for 6 hours, 1 day, 3 days or a custom number of
   hours; extend a running window; keep it always on; turn it off after a set time; or turn it
   off now.
@@ -134,7 +133,7 @@ deployment's Secret, never in this repo.
 | `GAMES_RECONCILE_INTERVAL_SECONDS` | `60` | time between passes |
 | `GAMES_RECONCILER_DRY_RUN` | `false` | observe only: log and audit what it would scale, change nothing |
 | `GAMES_STOP_GRACE_MINUTES` | `5` | how long `/api/status` tolerates a game that is still stopping |
-| `GAMES_PUBLIC_URL` | `http://localhost:5173` | the site's address, for the links in report and invite emails |
+| `GAMES_PUBLIC_URL` | `http://localhost:5173` | the site's address, for the link in report emails and invite messages |
 | `GAMES_REPORT_EMAIL_TO` | empty | where issue reports are emailed; empty: not emailed |
 | `GAMES_CF_EMAIL_TOKEN` | empty | Cloudflare account API token (Email Sending: Edit); set, reports go through Cloudflare's Email Service REST API instead of SMTP; from the Secret |
 | `GAMES_CF_ACCOUNT_ID` | Mark's account | Cloudflare account that sends |
@@ -217,8 +216,8 @@ can see or scale it; until then its status shows Unknown and `/api/status` answe
 | `GET /api/games/{slug}/logs` | manager / admin | phase in plain words and the last 100 filtered lines (rate-limited) |
 | `POST /api/games/{slug}/actions` | manager / admin | `{"action": "on_for"\|"extend"\|"off_after", "hours": 6}` or `{"action": "always_on"\|"off_now"}` |
 | `GET/POST /api/admin/games`, `PATCH /api/admin/games/{slug}` | super admin | list, add, edit games |
-| `PUT /api/admin/games/{slug}/managers` | super admin | `{"emails": [...]}`; emails new addresses their invite, returns `invites` (email, status, detail) |
-| `POST /api/admin/games/{slug}/managers/invite` | super admin | `{"email": "..."}`: resend one current manager their invite |
+| `PUT /api/admin/games/{slug}/managers` | super admin | `{"emails": [...]}`; returns the game and `added` (addresses new to the list) |
+| `POST /api/admin/invite-message` | super admin | `{"email": "..."}`: `{email, games, text}`, the invite to copy and send yourself; 404 if the address runs no game. Sends nothing |
 | `GET /api/admin/audit?game=&limit=` | super admin | audit log, newest first |
 | `GET /api/admin/users` | super admin | who has signed in |
 | `POST /api/reports` | signed in | `{"text": "...", "game_slug": "minecraft" or null}`; rate-limited |

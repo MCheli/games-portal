@@ -114,23 +114,6 @@ def _audit(actor: str, slug: str, action: str, frm=None, to=None, detail=None) -
     )
 
 
-async def _send_invites(
-    db: AsyncSession, admin: User, game: Game, emails: list[str], *, resend: bool = False
-) -> list[dict]:
-    """Email each address its invite, after the save is committed, and audit each outcome.
-    A failed send never fails the request; the result goes back to the admin."""
-    results = []
-    for email in emails:
-        result = await invites.send(email, game.display_name)
-        action = "invite_sent" if result.sent else "invite_failed"
-        detail = ("resent by the admin; " if resend else "") + result.detail
-        db.add(_audit(admin.email, game.slug, action, to=email, detail=detail))
-        results.append(result.as_json())
-    if results:
-        await db.flush()
-    return results
-
-
 @router.get("/games")
 async def admin_games(
     _admin: User = Depends(require_super_admin), db: AsyncSession = Depends(get_db)
@@ -167,9 +150,8 @@ async def create_game(
             detail="managers: " + (", ".join(emails) or "none"),
         )
     )
-    await db.commit()
-    sent = await _send_invites(db, admin, game, emails)
-    return _admin_game_json(await _game(db, game.slug)) | {"invites": sent}
+    await db.flush()
+    return _admin_game_json(await _game(db, game.slug)) | {"added": emails}
 
 
 @router.patch("/games/{slug}")
@@ -224,27 +206,23 @@ async def set_managers(
                 ),
             )
         )
-        await db.commit()
-    # Only addresses new to this list get an invite; re-saving the same list sends nothing.
-    sent = await _send_invites(db, admin, game, added)
-    return _admin_game_json(await _game(db, slug)) | {"invites": sent}
+        await db.flush()
+    # The admin page shows an invite message to copy for each newly added address.
+    return _admin_game_json(await _game(db, slug)) | {"added": added}
 
 
-@router.post("/games/{slug}/managers/invite")
-async def resend_invite(
-    slug: str,
+@router.post("/invite-message")
+async def invite_message(
     payload: InviteIn,
-    admin: User = Depends(require_super_admin),
+    _admin: User = Depends(require_super_admin),
     db: AsyncSession = Depends(get_db),
 ) -> dict:
-    """Send one current manager their invite again (or for the first time, for managers added
-    before invites existed)."""
-    game = await _game(db, slug)
-    email = normalize_email(payload.email)
-    if email not in {m.email for m in game.managers}:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "That address doesn't manage this game")
-    (result,) = await _send_invites(db, admin, game, [email], resend=True)
-    return result
+    """The invite text for one address, naming every game it can run, for the admin to copy
+    and send themselves. Nothing is sent. (POST keeps the address out of URLs and logs.)"""
+    invite = await invites.invite_for(db, payload.email)
+    if invite is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "That address can't run any game yet")
+    return invite
 
 
 @router.get("/audit")

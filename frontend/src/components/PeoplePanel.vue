@@ -1,11 +1,13 @@
 <script setup>
 import { computed, nextTick, ref } from 'vue'
 import { api } from '@/api/client'
+import InviteMessage from '@/components/InviteMessage.vue'
 import { formatAgo, formatEastern } from '@/lib/time'
 
-// Admins only: who can run this game, right on its card. Add an address (they get the invite
-// email), remove one (after a confirm), or resend someone's invite. Saves the same list the
-// admin page edits (PUT /api/admin/games/<slug>/managers).
+// Admins only: who can run this game, right on its card. Add an address (then copy the invite
+// message the site writes and send it yourself), remove one (after a confirm), or open anyone's
+// invite message again. Saves the same list the admin page edits
+// (PUT /api/admin/games/<slug>/managers). The site sends no invite email.
 const props = defineProps({
   slug: { type: String, required: true },
   name: { type: String, required: true },
@@ -19,6 +21,8 @@ const email = ref('')
 const busy = ref('')
 const message = ref(null) // { ok: boolean, text: string }
 const field = ref(null)
+// Whose invite message is open (one at a time), or ''.
+const inviteFor = ref('')
 
 const emails = computed(() => props.people.map((p) => p.email))
 const countLabel = computed(() =>
@@ -36,26 +40,12 @@ async function toggle() {
   }
 }
 
-function inviteNote(invites = []) {
-  const sent = invites.filter((i) => i.status === 'sent').map((i) => i.email)
-  const failed = invites.filter((i) => i.status !== 'sent')
-  return {
-    sent: sent.length ? ` Invite emailed to ${sent.join(', ')}.` : '',
-    failed: failed
-      .map((i) => ` Invite email to ${i.email} couldn't be sent: ${i.detail || i.status}.`)
-      .join(''),
-  }
-}
-
 async function save(list, what, done) {
   busy.value = what
   message.value = null
   try {
-    const r = await api.put(`/admin/games/${encodeURIComponent(props.slug)}/managers`, {
-      emails: list,
-    })
-    const note = inviteNote(r?.invites)
-    message.value = { ok: !note.failed, text: done + note.sent + note.failed }
+    await api.put(`/admin/games/${encodeURIComponent(props.slug)}/managers`, { emails: list })
+    message.value = { ok: true, text: done }
     emit('changed')
     return true
   } catch (e) {
@@ -77,7 +67,11 @@ async function add() {
     message.value = { ok: true, text: `${value} can already run ${props.name}.` }
     return
   }
-  if (await save([...emails.value, value], 'add', `Added ${value}.`)) email.value = ''
+  const done = `Added ${value}. Copy the invite message below and send it to them.`
+  if (await save([...emails.value, value], 'add', done)) {
+    email.value = ''
+    inviteFor.value = value
+  }
 }
 
 function remove(person) {
@@ -85,6 +79,7 @@ function remove(person) {
     `Remove ${person} from ${props.name}? They won't see it or be able to turn it on any more.`,
   )
   if (!ok) return
+  if (inviteFor.value === person) inviteFor.value = ''
   return save(
     emails.value.filter((e) => e !== person),
     `remove|${person}`,
@@ -92,22 +87,8 @@ function remove(person) {
   )
 }
 
-async function resend(person) {
-  busy.value = `resend|${person}`
-  message.value = null
-  try {
-    const r = await api.post(`/admin/games/${encodeURIComponent(props.slug)}/managers/invite`, {
-      email: person,
-    })
-    message.value =
-      r?.status === 'sent'
-        ? { ok: true, text: `Invite emailed to ${person}.` }
-        : { ok: false, text: `Invite to ${person} couldn't be sent: ${r?.detail || r?.status}.` }
-  } catch (e) {
-    message.value = { ok: false, text: e.message }
-  } finally {
-    busy.value = ''
-  }
+function toggleInvite(person) {
+  inviteFor.value = inviteFor.value === person ? '' : person
 }
 </script>
 
@@ -155,12 +136,12 @@ async function resend(person) {
             <button
               type="button"
               class="arcade-btn arcade-btn--ghost arcade-btn--sm"
-              :disabled="!!busy"
-              :aria-label="`Resend the invite email to ${p.email}`"
-              data-test="people-resend"
-              @click="resend(p.email)"
+              :aria-expanded="inviteFor === p.email"
+              :aria-label="`Invite message for ${p.email}`"
+              data-test="people-invite"
+              @click="toggleInvite(p.email)"
             >
-              {{ busy === `resend|${p.email}` ? 'Sending…' : 'Resend invite' }}
+              Invite message
             </button>
             <button
               type="button"
@@ -173,8 +154,21 @@ async function resend(person) {
               {{ busy === `remove|${p.email}` ? 'Removing…' : 'Remove' }}
             </button>
           </span>
+          <InviteMessage
+            v-if="inviteFor === p.email"
+            :email="p.email"
+            class="w-full"
+            @close="inviteFor = ''"
+          />
         </li>
       </ul>
+      <!-- Just added, before the card's list has refreshed. -->
+      <InviteMessage
+        v-if="inviteFor && !emails.includes(inviteFor)"
+        :key="inviteFor"
+        :email="inviteFor"
+        @close="inviteFor = ''"
+      />
       <p v-else class="text-sm text-muted" data-test="people-empty">
         Nobody yet. Only you (the admin) can run {{ name }}.
       </p>
@@ -203,8 +197,9 @@ async function resend(person) {
         </button>
       </form>
       <p class="text-xs text-muted">
-        They get an email saying they can now run {{ name }}, and see it here once they sign in
-        with that Google account. You can always run every game.
+        After adding someone, copy their invite message and send it to them yourself; the site
+        doesn't email anyone. They see {{ name }} once they sign in with that Google account. You
+        can always run every game.
         <RouterLink :to="{ name: 'admin', hash: `#game-${slug}` }" class="underline hover:text-neon-cyan"
           >All settings for this game</RouterLink
         >
