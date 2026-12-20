@@ -50,3 +50,12 @@ Changes: [log viewer, #16](https://github.com/MCheli/games-portal/pull/16) · [w
 | "Who can run this" opened on both cards: each person with last sign-in, Resend invite, Remove (asks first), Add field, link to the game's admin settings. | [desktop](after/16-people-open-desktop.png) | [phone](after/16-people-open-phone.png) |
 | After pressing 6h: the note on the card ("Added 6h." / "Turning on for 6h…"); errors show here too, as alerts. | [desktop](after/17-action-result-desktop.png) | [phone](after/17-action-result-phone.png) |
 | Custom hours with 900: explains the 0.25-720 range instead of silently doing nothing. | [desktop](after/18-custom-hours-error-desktop.png) | [phone](after/18-custom-hours-error-phone.png) |
+
+## Follow-up, 20 Dec: who changed it shows a first name
+
+Mark's decision on design choice 1 ([#20](https://github.com/MCheli/games-portal/pull/20), main ab247d6). The "Timer set by …" line shows the person's first name from Google (or the part of the address before the @), never the full address. Non-admin browsers no longer receive other people's addresses; admins see the address when they hover the line. Same fixture, with Jake (Google name "Jake Jones") having set ARK's timer.
+
+| State | Before | Desktop | Phone |
+|---|---|---|---|
+| A manager's view of a timer someone else set | `after/04-home-admin-running-and-off-desktop.png` showed "Timer set by jake@example.com" | [desktop](after/19-who-changed-it-manager-view-desktop.png) | [phone](after/19-who-changed-it-manager-view-phone.png) |
+| Admin's view (name on the line, address on hover) | the same | [desktop](after/19-who-changed-it-admin-view-desktop.png) | [phone](after/19-who-changed-it-admin-view-phone.png) |
