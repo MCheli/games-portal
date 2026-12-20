@@ -54,7 +54,12 @@ def test_invite_text():
         "🤖 This is an automated message from Mark's games site, built by Claude"
     )
     assert "Mark didn't type it." in body.splitlines()[0]
-    assert "turn it on and off" in body and settings.PUBLIC_URL.rstrip("/") in body
+    lines = body.splitlines()
+    assert any(
+        ln.startswith("Hi! Mark added you to Minecraft")
+        and ln.endswith(f"turn it on and off yourself at {settings.PUBLIC_URL.rstrip('/')}")
+        for ln in lines
+    )
     assert "using this address: pal@example.com" in body
 
 
@@ -69,7 +74,7 @@ async def test_new_address_gets_one_invite(client_for, mc, db, sent):
     assert body["invites"] == [{"email": PAL, "status": "sent", "detail": "via smtp"}]
     assert [m["To"] for m in sent] == [PAL]  # FRIEND was already a manager
     assert sent[0]["Subject"] == "You can now run MINECRAFT on Mark's games site"
-    assert "https://games.example.com" in sent[0].get_content()
+    assert sent[0].get_content().splitlines()[2].endswith("yourself at https://games.example.com")
     (row,) = await _audit(db, "invite_sent")
     assert row.actor == ADMIN and row.to_value == PAL and row.game_slug == "minecraft"
 
