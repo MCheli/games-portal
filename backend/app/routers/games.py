@@ -16,7 +16,13 @@ from app.db.session import get_db
 from app.dependencies import get_current_user
 from app.models import Game, User, utcnow
 from app.services import desired, logview, reconciler
-from app.services.access import can_manage, is_super_admin, people_by_game, visible_games
+from app.services.access import (
+    can_manage,
+    is_super_admin,
+    names_for,
+    people_by_game,
+    visible_games,
+)
 from app.services.kube import get_kube
 from app.services.views import game_json, read_live, read_live_many
 
@@ -60,11 +66,26 @@ async def list_games(
     lives = await read_live_many(get_kube(), games)
     now = utcnow()
     # Only super admins see who else can run each game (and change it, on the card).
-    people = await people_by_game(db, [g.id for g in games]) if is_super_admin(user.email) else {}
+    admin = is_super_admin(user.email)
+    people = await people_by_game(db, [g.id for g in games]) if admin else {}
+    names = await names_for(db, [s.set_by for s in states.values() if s is not None])
     return [
-        game_json(g, states.get(g.id), live, now, can_manage=True, people=people.get(g.id))
+        game_json(
+            g,
+            states.get(g.id),
+            live,
+            now,
+            can_manage=True,
+            people=people.get(g.id),
+            **_viewer(user, names),
+        )
         for g, live in zip(games, lives, strict=True)
     ]
+
+
+def _viewer(user: User, names: dict[str, str | None]) -> dict:
+    """Who is looking, for how much of "who changed it" they may see (views.desired_json)."""
+    return {"viewer": user.email, "viewer_is_admin": is_super_admin(user.email), "names": names}
 
 
 async def _managed_game(db: AsyncSession, user: User, slug: str) -> Game:
@@ -83,7 +104,16 @@ async def get_game(
     state = await desired.current_state(db, game.id)
     live = await read_live(get_kube(), game)
     people = await people_by_game(db, [game.id]) if is_super_admin(user.email) else {}
-    return game_json(game, state, live, utcnow(), can_manage=True, people=people.get(game.id))
+    names = await names_for(db, [state.set_by if state else None])
+    return game_json(
+        game,
+        state,
+        live,
+        utcnow(),
+        can_manage=True,
+        people=people.get(game.id),
+        **_viewer(user, names),
+    )
 
 
 @router.post("/games/{slug}/actions")
@@ -114,7 +144,8 @@ async def act(
     await db.commit()
     reconciler.kick()
     live = await read_live(get_kube(), game)
-    return game_json(game, state, live, now, can_manage=True)
+    names = await names_for(db, [state.set_by])
+    return game_json(game, state, live, now, can_manage=True, **_viewer(user, names))
 
 
 @router.get("/games/{slug}/logs")

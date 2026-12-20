@@ -61,12 +61,23 @@ const slowStart = computed(
 // Who changed the plan last, and when: "Timer set by jake@example.com · 1h ago".
 const lastChange = computed(() => {
   const d = props.game.desired
-  if (!d?.set_at || !d.set_by) return ''
-  const who = d.set_by === props.me ? 'you' : d.set_by
+  if (!d?.set_at || !(d.set_by_name || d.set_by)) return ''
+  // A first name (or the part before the @) from the API; never someone else's address.
+  const who =
+    d.set_by && props.me && d.set_by.toLowerCase() === props.me.toLowerCase()
+      ? 'you'
+      : d.set_by_name || 'someone'
   const ago = formatAgo(d.set_at, props.now)
   if (d.set_by === 'system') return `Turned off automatically when its time ran out · ${ago}`
   const what = { off: 'Turned off', on_until: 'Timer set', always_on: 'Set to always on' }[d.mode]
   return what ? `${what} by ${who} · ${ago}` : ''
+})
+
+// Hover: the Eastern time, and for admins (who get the address) who exactly.
+const lastChangeTitle = computed(() => {
+  const d = props.game.desired
+  const when = formatEastern(d?.set_at)
+  return d?.set_by?.includes('@') && d.set_by !== props.me ? `${when} · ${d.set_by}` : when
 })
 
 // The CRT power-on effect: when a game goes from off/stopping to starting/running (seen by the
@@ -196,7 +207,7 @@ function turnOffNow() {
         <p
           v-if="lastChange"
           class="mt-2 text-xs text-muted"
-          :title="formatEastern(game.desired.set_at)"
+          :title="lastChangeTitle"
           data-test="last-change"
         >
           {{ lastChange }}

@@ -28,17 +28,41 @@ async def read_live_many(kube: KubeClient, games: list[Game]) -> list[Deployment
     return list(await asyncio.gather(*(read_live(kube, g) for g in games)))
 
 
-def desired_json(state: DesiredState | None, now: datetime) -> dict:
+def person_label(actor: str | None, name: str | None = None) -> str | None:
+    """How a person shows to other players: their first name from Google, else the part of
+    the address before the @; never the full address. Non-email actors ("system") as is."""
+    if not actor:
+        return None
+    if "@" not in actor:
+        return actor
+    first = (name or "").strip().split(" ")[0]
+    return first or actor.split("@", 1)[0]
+
+
+def desired_json(
+    state: DesiredState | None,
+    now: datetime,
+    *,
+    viewer: str | None = None,
+    viewer_is_admin: bool = False,
+    names: dict[str, str | None] | None = None,
+) -> dict:
+    """set_by is the full address only for super admins and for the person themselves; other
+    viewers get set_by null and set_by_name (first name, or the address's local part)."""
     mode = state.mode if state is not None else desired.OFF
     until = state.until if state is not None and mode == desired.ON_UNTIL else None
     seconds_left = None
     if until is not None:
         seconds_left = max(0, int((until - now).total_seconds()))
+    actor = state.set_by if state is not None else None
+    own = bool(actor and viewer and actor.lower() == viewer.lower())
+    shown = actor if viewer_is_admin or own or (actor and "@" not in actor) else None
     return {
         "mode": mode,
         "until": until.isoformat() if until else None,
         "seconds_left": seconds_left,
-        "set_by": state.set_by if state is not None else None,
+        "set_by": shown,
+        "set_by_name": person_label(actor, (names or {}).get((actor or "").lower())),
         "set_at": state.set_at.isoformat() if state is not None else None,
         "wants_running": desired.wants_running(state, now),
     }
@@ -77,6 +101,9 @@ def game_json(
     *,
     can_manage: bool,
     people: list[dict] | None = None,
+    viewer: str | None = None,
+    viewer_is_admin: bool = False,
+    names: dict[str, str | None] | None = None,
 ) -> dict:
     """people: the game's managers, for super admins only (None leaves the key out)."""
     health = evaluate(game, state, live, now)
@@ -88,7 +115,9 @@ def game_json(
         "typical_start_minutes": game.typical_start_minutes,
         # When the reconciler last scaled it up: how long a start has been going.
         "started_at": game.last_scaled_up_at.isoformat() if game.last_scaled_up_at else None,
-        "desired": desired_json(state, now),
+        "desired": desired_json(
+            state, now, viewer=viewer, viewer_is_admin=viewer_is_admin, names=names
+        ),
         "status": phase(live),
         "replicas": None if live is None else live.replicas,
         "ready_replicas": None if live is None else live.ready_replicas,

@@ -293,3 +293,50 @@ async def test_games_say_when_the_last_start_began(client_for, two_games, db):
     c = await client_for(FRIEND)
     g = (await c.get("/api/games/minecraft")).json()
     assert datetime.fromisoformat(g["started_at"]) == mc.last_scaled_up_at
+
+
+async def test_who_changed_it_shows_a_first_name_not_the_address(client_for, two_games, db):
+    from app.models import User
+
+    _, mc = two_games
+    pal = "pal.person@example.com"
+    await (await client_for(ADMIN)).put(
+        "/api/admin/games/minecraft/managers", json={"emails": [FRIEND, pal]}
+    )
+    p = await client_for(pal)
+    (await db.scalar(select(User).where(User.email == pal))).name = "Pat Example"
+    await db.flush()
+    await p.post("/api/games/minecraft/actions", json={"action": "always_on"})
+
+    # Another manager sees the first name, never the address.
+    friend = await client_for(FRIEND)
+    for g in [
+        (await friend.get("/api/games")).json()[0],
+        (await friend.get("/api/games/minecraft")).json(),
+    ]:
+        assert g["desired"]["set_by"] is None
+        assert g["desired"]["set_by_name"] == "Pat"
+        assert pal not in str(g)
+    r = await friend.post("/api/games/minecraft/actions", json={"action": "off_after", "hours": 2})
+    assert r.json()["desired"]["set_by"] == FRIEND  # their own address, in their own browser
+
+    # No stored name: the part before the @.
+    await p.post("/api/games/minecraft/actions", json={"action": "always_on"})
+    (await db.scalar(select(User).where(User.email == pal))).name = None
+    await db.flush()
+    g = (await friend.get("/api/games/minecraft")).json()
+    assert (g["desired"]["set_by"], g["desired"]["set_by_name"]) == (None, "pal.person")
+
+    # Admins still see the full address.
+    g = (await (await client_for("boss@example.com")).get("/api/games/minecraft")).json()
+    assert g["desired"]["set_by"] == pal
+
+
+def test_person_label():
+    from app.services.views import person_label
+
+    assert person_label("jake@example.com", "Jake Jones") == "Jake"
+    assert person_label("jake@example.com", "  ") == "jake"
+    assert person_label("jake@example.com") == "jake"
+    assert person_label("system") == "system"
+    assert person_label(None) is None

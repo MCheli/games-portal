@@ -117,14 +117,28 @@ describe('GameCard', () => {
       mode: 'on_until',
       until: '2026-12-17T02:00:00Z',
       wants_running: true,
-      set_by: 'jake@example.com',
+      set_by: null,
+      set_by_name: 'Jake',
       set_at: '2026-12-16T19:00:00Z',
     }
+    // A manager's browser gets only the first name.
     const w = mount(GameCard, { props: { game: game(desired, 'running'), now } })
-    expect(w.get('[data-test=last-change]').text()).toBe('Timer set by jake@example.com · 1h ago')
-    await w.setProps({ me: 'jake@example.com' })
-    expect(w.get('[data-test=last-change]').text()).toBe('Timer set by you · 1h ago')
-    const off = { mode: 'off', wants_running: false, set_by: 'system', set_at: desired.set_at }
+    const line = () => w.get('[data-test=last-change]')
+    expect(line().text()).toBe('Timer set by Jake · 1h ago')
+    expect(line().attributes('title')).not.toContain('@')
+    // An admin's browser also gets the address: the line still shows the name, hover the address.
+    await w.setProps({ game: game({ ...desired, set_by: 'jake@example.com' }, 'running') })
+    expect(line().text()).toBe('Timer set by Jake · 1h ago')
+    expect(line().attributes('title')).toContain('jake@example.com')
+    await w.setProps({ me: 'Jake@Example.com' })
+    expect(line().text()).toBe('Timer set by you · 1h ago')
+    const off = {
+      mode: 'off',
+      wants_running: false,
+      set_by: 'system',
+      set_by_name: 'system',
+      set_at: desired.set_at,
+    }
     await w.setProps({ game: game(off) })
     expect(w.get('[data-test=last-change]').text()).toContain('Turned off automatically')
   })
