@@ -28,39 +28,59 @@ function mountView() {
 
 afterEach(() => vi.clearAllMocks())
 
-describe('AdminView invites', () => {
-  it('says the save worked and why an invite could not be sent', async () => {
+const invite = (email) => ({
+  email,
+  games: ['Minecraft'],
+  text: `Hi! I've set you up to run Minecraft on my game servers.\n\nusing this exact address: ${email}\n`,
+})
+
+describe('AdminView invite messages', () => {
+  it('shows a copyable invite message for each address a save added, and sends nothing', async () => {
     api.patch.mockResolvedValue(game)
-    api.put.mockResolvedValue({
-      ...game,
-      invites: [
-        { email: 'pal@example.com', status: 'sent', detail: 'via cloudflare' },
-        { email: 'new@example.com', status: 'failed', detail: 'Cloudflare answered HTTP 403' },
-      ],
-    })
+    api.put.mockResolvedValue({ ...game, added: ['pal@example.com'] })
+    api.post.mockImplementation((path, body) => Promise.resolve(invite(body.email)))
     const wrapper = mountView()
     await flushPromises()
     await wrapper.find('form').trigger('submit')
     await flushPromises()
-    expect(wrapper.find('[data-test="admin-saved"]').text()).toBe(
-      'Saved Minecraft. Invite emailed to pal@example.com.',
-    )
-    expect(wrapper.find('[data-test="invite-problem"]').text()).toBe(
-      "Invite email to new@example.com couldn't be sent: Cloudflare answered HTTP 403",
+    expect(wrapper.find('[data-test="admin-saved"]').text()).toContain('Saved Minecraft.')
+    expect(wrapper.find('[data-test="admin-saved"]').text()).toContain('Copy each new person')
+    expect(api.post).toHaveBeenCalledTimes(1)
+    expect(api.post).toHaveBeenCalledWith('/admin/invite-message', { email: 'pal@example.com' })
+    const boxes = wrapper.findAll('[data-test="invite-message"]')
+    expect(boxes).toHaveLength(1)
+    expect(boxes[0].get('[data-test="invite-text"]').element.value).toContain(
+      'using this exact address: pal@example.com',
     )
   })
 
-  it('resends one manager their invite', async () => {
-    api.post.mockResolvedValue({ email: 'friend@example.com', status: 'sent', detail: 'via smtp' })
+  it('a save that adds nobody shows no invite message', async () => {
+    api.patch.mockResolvedValue(game)
+    api.put.mockResolvedValue({ ...game, added: [] })
     const wrapper = mountView()
     await flushPromises()
-    await wrapper.find('[data-test="resend-invite"]').trigger('click')
+    await wrapper.find('form').trigger('submit')
     await flushPromises()
-    expect(api.post).toHaveBeenCalledWith('/admin/games/minecraft/managers/invite', {
+    expect(wrapper.find('[data-test="admin-saved"]').text()).toBe('Saved Minecraft.')
+    expect(wrapper.find('[data-test="invite-message"]').exists()).toBe(false)
+    expect(api.post).not.toHaveBeenCalled()
+  })
+
+  it("opens a manager's invite message from their row, with Copy", async () => {
+    api.post.mockResolvedValue(invite('friend@example.com'))
+    const writeText = vi.fn().mockResolvedValue()
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } })
+    const wrapper = mountView()
+    await flushPromises()
+    expect(wrapper.find('[data-test="resend-invite"]').exists()).toBe(false)
+    await wrapper.find('[data-test="invite-open"]').trigger('click')
+    await flushPromises()
+    expect(api.post).toHaveBeenCalledWith('/admin/invite-message', {
       email: 'friend@example.com',
     })
-    expect(wrapper.find('[data-test="admin-saved"]').text()).toBe(
-      'Resent the Minecraft invite. Invite emailed to friend@example.com.',
-    )
+    await wrapper.find('[data-test="invite-copy"]').trigger('click')
+    await flushPromises()
+    expect(writeText).toHaveBeenCalledWith(invite('friend@example.com').text)
+    expect(wrapper.find('[data-test="invite-copy"]').text()).toBe('Copied!')
   })
 })

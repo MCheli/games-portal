@@ -1,6 +1,7 @@
 <script setup>
 import { nextTick, onMounted, reactive, ref } from 'vue'
 import { useRoute } from 'vue-router'
+import InviteMessage from '@/components/InviteMessage.vue'
 import TopBar from '@/components/TopBar.vue'
 import { api } from '@/api/client'
 import { formatAgo, formatEastern } from '@/lib/time'
@@ -11,8 +12,10 @@ const users = ref([])
 const issueReports = ref([])
 const error = ref('')
 const saved = ref('')
-const inviteProblems = ref([])
-const resending = ref('')
+// Addresses the last save added: each gets its invite message to copy (the site sends none).
+const added = ref([])
+// The manager row whose invite message is open: "<slug>|<email>", or ''.
+const inviteOpen = ref('')
 const drafts = reactive({})
 const blank = () => ({
   slug: '',
@@ -64,15 +67,6 @@ async function load() {
   }
 }
 
-// What happened to the invite emails a save sent: one line per address.
-function inviteLines(invites = []) {
-  const sent = invites.filter((i) => i.status === 'sent').map((i) => i.email)
-  const problems = invites
-    .filter((i) => i.status !== 'sent')
-    .map((i) => `Invite email to ${i.email} couldn't be sent: ${i.detail || i.status}`)
-  return { sent: sent.length ? ` Invite emailed to ${sent.join(', ')}.` : '', problems }
-}
-
 // Which request is running ('add' or a game's slug), and where its result shows: next to that
 // game's Save button, or at the top of the page ('top').
 const busy = ref('')
@@ -81,15 +75,16 @@ const noteAt = ref('top')
 async function run(fn, message, where = 'top') {
   saved.value = ''
   error.value = ''
-  inviteProblems.value = []
+  added.value = []
   noteAt.value = where
   busy.value = where
   try {
-    const invites = await fn()
-    const lines = inviteLines(invites)
+    const newPeople = (await fn()) ?? []
     error.value = ''
-    saved.value = message + lines.sent
-    inviteProblems.value = lines.problems
+    saved.value = newPeople.length
+      ? `${message} Copy each new person's invite message below and send it to them.`
+      : message
+    added.value = newPeople
     await load()
   } catch (e) {
     error.value = e.message
@@ -98,13 +93,9 @@ async function run(fn, message, where = 'top') {
   }
 }
 
-function resendInvite(g, email) {
-  resending.value = `${g.slug}|${email}`
-  return run(async () => [
-    await api.post(`/admin/games/${g.slug}/managers/invite`, { email }),
-  ], `Resent the ${g.display_name} invite.`, g.slug).finally(() => {
-    resending.value = ''
-  })
+function toggleInvite(g, email) {
+  const key = `${g.slug}|${email}`
+  inviteOpen.value = inviteOpen.value === key ? '' : key
 }
 
 function saveGame(slug) {
@@ -129,7 +120,7 @@ function saveGame(slug) {
       typical_start_minutes: Number(d.typical_start_minutes),
     })
     const r = await api.put(`/admin/games/${slug}/managers`, { emails: parseEmails(d.managers) })
-    return r.invites
+    return r.added
   }, `Saved ${d.display_name}.`, slug)
 }
 
@@ -142,7 +133,7 @@ function addGame() {
     })
     Object.assign(newGame, blank())
     showAdd.value = false
-    return r.invites
+    return r.added
   }, 'Game added. It starts off.', 'add')
 }
 
@@ -171,14 +162,12 @@ const label = 'block label-pixel'
     <template v-if="noteAt === 'top' || noteAt === 'add'">
     <p v-if="error" class="notice notice--error" role="alert">{{ error }}</p>
     <p v-if="saved" class="notice notice--ok" role="status" data-test="admin-saved">{{ saved }}</p>
-    <p
-      v-for="p in inviteProblems"
-      :key="p"
-      class="notice notice--error"
-      data-test="invite-problem"
-    >
-      {{ p }}
-    </p>
+    <InviteMessage
+      v-for="e in added"
+      :key="e"
+      :email="e"
+      @close="added = added.filter((x) => x !== e)"
+    />
     </template>
 
     <section>
@@ -297,7 +286,7 @@ const label = 'block label-pixel'
                 :class="input"
               ></textarea>
               <span class="mt-1 block text-xs tracking-normal normal-case text-muted" style="font-family: var(--font-sans)"
-                >New addresses get an email saying they can now run this game.</span
+                >The site doesn't email anyone: after saving, copy each new person's invite message and send it to them.</span
               >
             </label>
             <ul
@@ -305,17 +294,28 @@ const label = 'block label-pixel'
               class="sm:col-span-2 divide-y divide-line text-sm"
               data-test="manager-list"
             >
-              <li v-for="m in g.managers" :key="m" class="flex items-center gap-3 py-1.5">
+              <li
+                v-for="m in g.managers"
+                :key="m"
+                class="flex flex-wrap items-center gap-x-3 gap-y-2 py-1.5"
+              >
                 <span class="break-all">{{ m }}</span>
                 <button
                   type="button"
                   class="arcade-btn arcade-btn--cyan arcade-btn--sm ml-auto shrink-0"
-                  :disabled="!!resending"
-                  data-test="resend-invite"
-                  @click="resendInvite(g, m)"
+                  :aria-expanded="inviteOpen === `${g.slug}|${m}`"
+                  :aria-label="`Invite message for ${m}`"
+                  data-test="invite-open"
+                  @click="toggleInvite(g, m)"
                 >
-                  {{ resending === `${g.slug}|${m}` ? 'Sending…' : 'Resend invite' }}
+                  Invite message
                 </button>
+                <InviteMessage
+                  v-if="inviteOpen === `${g.slug}|${m}`"
+                  :email="m"
+                  class="w-full"
+                  @close="inviteOpen = ''"
+                />
               </li>
             </ul>
             <button
@@ -331,14 +331,12 @@ const label = 'block label-pixel'
               <p v-if="saved" class="notice notice--ok" role="status" data-test="admin-saved">
                 {{ saved }}
               </p>
-              <p
-                v-for="p in inviteProblems"
-                :key="p"
-                class="notice notice--error"
-                data-test="invite-problem"
-              >
-                {{ p }}
-              </p>
+              <InviteMessage
+                v-for="e in added"
+                :key="e"
+                :email="e"
+                @close="added = added.filter((x) => x !== e)"
+              />
             </div>
           </template>
         </form>

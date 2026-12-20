@@ -48,9 +48,14 @@ describe('PeoplePanel', () => {
     expect(w.get('[data-test=people-toggle]').text()).toContain('(0 people)')
   })
 
-  it('adds an address to the list and reports the invite email', async () => {
+  it('adds an address, then shows their invite message to copy', async () => {
     let resolve
     api.put.mockReturnValue(new Promise((r) => (resolve = r)))
+    api.post.mockResolvedValue({
+      email: 'jake@example.com',
+      games: ['Minecraft'],
+      text: 'Hi! I have set you up to run Minecraft.',
+    })
     const w = await opened()
     await w.get('[data-test=people-email]').setValue('  Jake@Example.com ')
     await w.get('form').trigger('submit')
@@ -61,29 +66,17 @@ describe('PeoplePanel', () => {
     expect(w.get('[data-test=people-add]').text()).toBe('Adding…')
     expect(w.get('[data-test=people-add]').attributes('disabled')).toBeDefined()
     expect(w.get('[data-test=people-remove]').attributes('disabled')).toBeDefined()
-    resolve({ managers: [], invites: [{ email: 'jake@example.com', status: 'sent' }] })
+    resolve({ managers: [], added: ['jake@example.com'] })
     await flushPromises()
     expect(w.get('[data-test=people-message]').text()).toBe(
-      'Added jake@example.com. Invite emailed to jake@example.com.',
+      'Added jake@example.com. Copy the invite message below and send it to them.',
     )
-    expect(w.get('[data-test=people-message]').classes()).toContain('notice--ok')
     expect(w.get('[data-test=people-email]').element.value).toBe('')
     expect(w.emitted('changed')).toHaveLength(1)
-  })
-
-  it('says when the invite email failed, without losing the save', async () => {
-    api.put.mockResolvedValue({
-      invites: [{ email: 'jake@example.com', status: 'failed', detail: 'not verified' }],
-    })
-    const w = await opened()
-    await w.get('[data-test=people-email]').setValue('jake@example.com')
-    await w.get('form').trigger('submit')
-    await flushPromises()
-    const msg = w.get('[data-test=people-message]')
-    expect(msg.text()).toContain('Added jake@example.com.')
-    expect(msg.text()).toContain("Invite email to jake@example.com couldn't be sent: not verified")
-    expect(msg.classes()).toContain('notice--error')
-    expect(w.emitted('changed')).toHaveLength(1)
+    expect(api.post).toHaveBeenCalledWith('/admin/invite-message', { email: 'jake@example.com' })
+    expect(w.get('[data-test=invite-text]').element.value).toBe(
+      'Hi! I have set you up to run Minecraft.',
+    )
   })
 
   it('refuses something that is not one email address, without a request', async () => {
@@ -106,7 +99,7 @@ describe('PeoplePanel', () => {
 
   it('asks before removing someone, and removes only them', async () => {
     const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true)
-    api.put.mockResolvedValue({ invites: [] })
+    api.put.mockResolvedValue({ added: [] })
     const w = await opened()
     await w.findAll('[data-test=people-remove]')[1].trigger('click')
     expect(confirm.mock.calls[0][0]).toContain('Remove friend@example.com from Minecraft?')
@@ -120,17 +113,18 @@ describe('PeoplePanel', () => {
     confirm.mockRestore()
   })
 
-  it('resends one invite', async () => {
-    api.post.mockResolvedValue({ email: 'christina@example.com', status: 'sent', detail: '' })
+  it("opens and closes a person's invite message from their row", async () => {
+    api.post.mockResolvedValue({ email: 'christina@example.com', games: ['Minecraft'], text: 'Hi!' })
     const w = await opened()
-    await w.findAll('[data-test=people-resend]')[0].trigger('click')
+    expect(w.find('[data-test=people-resend]').exists()).toBe(false)
+    await w.findAll('[data-test=people-invite]')[0].trigger('click')
     await flushPromises()
-    expect(api.post).toHaveBeenCalledWith('/admin/games/minecraft/managers/invite', {
+    expect(api.post).toHaveBeenCalledWith('/admin/invite-message', {
       email: 'christina@example.com',
     })
-    expect(w.get('[data-test=people-message]').text()).toBe(
-      'Invite emailed to christina@example.com.',
-    )
+    expect(w.findAll('[data-test=invite-message]')).toHaveLength(1)
+    await w.findAll('[data-test=people-invite]')[0].trigger('click')
+    expect(w.find('[data-test=invite-message]').exists()).toBe(false)
   })
 })
 
