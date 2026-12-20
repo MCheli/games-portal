@@ -66,9 +66,15 @@
   a:focus-visible,
   input:focus-visible,
   textarea:focus-visible,
-  summary:focus-visible {
+  select:focus-visible,
+  summary:focus-visible,
+  [tabindex]:focus-visible {
     outline: 3px solid var(--color-neon-cyan);
     outline-offset: 3px;
+  }
+  /* Scroll boxes sit inside clipped frames: draw their ring inside. */
+  [role='log']:focus-visible {
+    outline-offset: -3px;
   }
   ::selection {
     background: var(--color-neon-pink);
@@ -196,6 +202,25 @@
   .link-btn.is-active {
     color: var(--color-neon-cyan);
     background: rgb(59 232 255 / 0.08);
+  }
+  .link-btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+  /* The log panel's toolbar: small outlined buttons on the black screen. */
+  .log-tool {
+    border: 1px solid rgb(141 255 90 / 0.35);
+    padding: 0.3rem 0.45rem;
+    color: rgb(141 255 90 / 0.9);
+  }
+  .log-tool:hover:not(:disabled) {
+    color: var(--color-neon-lime);
+    background: rgb(141 255 90 / 0.08);
+  }
+  .log-tool.is-paused {
+    border-color: rgb(255 203 71 / 0.6);
+    color: var(--color-neon-amber);
+    background: rgb(255 203 71 / 0.08);
   }
 
   /* ---- panels and cabinets ---- */

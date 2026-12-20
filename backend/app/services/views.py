@@ -76,7 +76,9 @@ def game_json(
     now: datetime,
     *,
     can_manage: bool,
+    people: list[dict] | None = None,
 ) -> dict:
+    """people: the game's managers, for super admins only (None leaves the key out)."""
     health = evaluate(game, state, live, now)
     return {
         "slug": game.slug,
@@ -91,4 +93,4 @@ def game_json(
         "healthy": health.healthy,
         "health_reason": health.reason,
         "can_manage": can_manage,
-    }
+    } | ({"people": people} if people is not None else {})

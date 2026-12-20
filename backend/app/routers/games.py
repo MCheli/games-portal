@@ -16,7 +16,7 @@ from app.db.session import get_db
 from app.dependencies import get_current_user
 from app.models import Game, User, utcnow
 from app.services import desired, logview, reconciler
-from app.services.access import can_manage, is_super_admin, visible_games
+from app.services.access import can_manage, is_super_admin, people_by_game, visible_games
 from app.services.kube import get_kube
 from app.services.views import game_json, read_live, read_live_many
 
@@ -59,8 +59,10 @@ async def list_games(
     states = await desired.current_states(db)
     lives = await read_live_many(get_kube(), games)
     now = utcnow()
+    # Only super admins see who else can run each game (and change it, on the card).
+    people = await people_by_game(db, [g.id for g in games]) if is_super_admin(user.email) else {}
     return [
-        game_json(g, states.get(g.id), live, now, can_manage=True)
+        game_json(g, states.get(g.id), live, now, can_manage=True, people=people.get(g.id))
         for g, live in zip(games, lives, strict=True)
     ]
 
@@ -80,7 +82,8 @@ async def get_game(
     game = await _managed_game(db, user, slug)
     state = await desired.current_state(db, game.id)
     live = await read_live(get_kube(), game)
-    return game_json(game, state, live, utcnow(), can_manage=True)
+    people = await people_by_game(db, [game.id]) if is_super_admin(user.email) else {}
+    return game_json(game, state, live, utcnow(), can_manage=True, people=people.get(game.id))
 
 
 @router.post("/games/{slug}/actions")

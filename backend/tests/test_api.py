@@ -119,6 +119,33 @@ async def test_super_admin_sees_everything(client_for, two_games):
     assert r.status_code == 200
 
 
+async def test_only_super_admins_see_who_can_run_each_game(client_for, two_games, db):
+    from app.models import User, utcnow
+
+    signed_in_at = utcnow() - timedelta(hours=3)
+    c = await client_for(FRIEND)
+    friend = await db.scalar(select(User).where(User.email == FRIEND))
+    friend.last_login_at = signed_in_at
+    await db.flush()
+
+    # A manager sees their game, but not who else is on its list.
+    assert all("people" not in g for g in (await c.get("/api/games")).json())
+    assert "people" not in (await c.get("/api/games/minecraft")).json()
+
+    admin = await client_for(ADMIN)
+    await admin.put(
+        "/api/admin/games/minecraft/managers", json={"emails": [FRIEND, "new@example.com"]}
+    )
+    games = {g["slug"]: g for g in (await admin.get("/api/games")).json()}
+    assert games["ark"]["people"] == []
+    people = games["minecraft"]["people"]
+    assert [p["email"] for p in people] == [FRIEND, "new@example.com"]
+    assert datetime.fromisoformat(people[0]["last_login_at"]) == signed_in_at
+    assert people[1]["last_login_at"] is None  # hasn't signed in yet
+    one = (await admin.get("/api/games/minecraft")).json()
+    assert one["people"] == people
+
+
 async def test_admin_adds_a_game_and_edits_managers(client_for, two_games, kube):
     admin = await client_for(ADMIN)
     r = await admin.post(
@@ -159,7 +186,8 @@ async def test_admin_adds_a_game_and_edits_managers(client_for, two_games, kube)
 
     audit = (await admin.get("/api/admin/audit?game=valheim")).json()
     actions = [a["action"] for a in audit]
-    assert actions[:3] == ["edit_connect_info", "managers", "managers"]
+    # Email is off in tests, so adding FRIEND records a failed invite (it never blocks the save).
+    assert actions[:4] == ["edit_connect_info", "managers", "invite_failed", "managers"]
     assert "game_added" in actions
     assert (await admin.post("/api/admin/games", json={})).status_code == 422
 
