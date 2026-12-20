@@ -12,7 +12,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
-from app.models import Game, GameManager
+from app.models import Game, GameManager, User
 
 
 def normalize_email(email: str) -> str:
@@ -40,3 +40,25 @@ async def can_manage(db: AsyncSession, email: str, game: Game) -> bool:
         )
     )
     return found is not None
+
+
+async def people_by_game(db: AsyncSession, game_ids: list[int]) -> dict[int, list[dict]]:
+    """For super admins: each game's manager emails, with when each last signed in (None: not
+    yet). Sorted by email."""
+    if not game_ids:
+        return {}
+    rows = await db.execute(
+        select(GameManager.game_id, GameManager.email, User.last_login_at)
+        .outerjoin(User, User.email == GameManager.email)
+        .where(GameManager.game_id.in_(game_ids))
+        .order_by(GameManager.email)
+    )
+    people: dict[int, list[dict]] = {gid: [] for gid in game_ids}
+    for game_id, email, last_login_at in rows:
+        people[game_id].append(
+            {
+                "email": email,
+                "last_login_at": last_login_at.isoformat() if last_login_at else None,
+            }
+        )
+    return people
