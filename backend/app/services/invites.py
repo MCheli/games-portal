@@ -62,7 +62,7 @@ Hi! Mark added you to {game_name} on his games site, so you can now turn it on a
 
 Sign in there with Google, using this address: {email}
 
-When the server is off, press Start and give it a few minutes. The page shows when it's ready and how to join.
+When it's off, pick how long to turn it on for (6 hours, 1 day or 3 days) and give it a few minutes. The page shows when it's ready and how to join.
 
 Have fun!
 """
