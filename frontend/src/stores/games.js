@@ -26,7 +26,14 @@ const resultTimers = {}
 export const useGamesStore = defineStore('games', {
   // error: the list couldn't be read (shown above the cards). results: what the last button on
   // each card did, or why it failed (shown on that card).
-  state: () => ({ games: [], loaded: false, error: '', busy: {}, results: {} }),
+  state: () => ({
+    games: [],
+    loaded: false,
+    error: '',
+    signedOut: false,
+    busy: {},
+    results: {},
+  }),
   actions: {
     // A success note goes away after a while (the card shows the new state anyway); an error
     // stays until the next button press.
@@ -43,8 +50,11 @@ export const useGamesStore = defineStore('games', {
       try {
         this.games = await api.get('/games')
         this.error = ''
+        this.signedOut = false
       } catch (e) {
         this.error = e.message
+        // 401: the session ended (signed out elsewhere, or it expired).
+        this.signedOut = e.status === 401
       } finally {
         this.loaded = true
       }

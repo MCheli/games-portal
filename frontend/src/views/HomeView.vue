@@ -44,8 +44,19 @@ onUnmounted(() => {
       <p class="label-pixel">Credits: unlimited</p>
     </div>
 
-    <p v-if="store.error" class="notice notice--error mb-4" role="alert" data-test="list-error">
-      Couldn't reach the games server: {{ store.error }}.
+    <p v-if="store.signedOut" class="notice notice--error mb-4" role="alert" data-test="signed-out">
+      You've been signed out.
+      <RouterLink :to="{ name: 'login' }" class="underline hover:text-neon-cyan"
+        >Sign in again</RouterLink
+      >
+    </p>
+    <p
+      v-else-if="store.error"
+      class="notice notice--error mb-4"
+      role="alert"
+      data-test="list-error"
+    >
+      Couldn't reach the games server: {{ store.error.replace(/\.$/, '') }}.
       <template v-if="store.games.length">The cards show what it said last.</template>
       It tries again every 15 seconds.
       <button type="button" class="link-btn ml-1 underline" @click="store.refresh()">

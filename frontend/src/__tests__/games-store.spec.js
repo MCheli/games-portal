@@ -56,3 +56,19 @@ describe('games store buttons', () => {
     expect(actionDone('off_now', undefined, running)).toContain('Turning off.')
   })
 })
+
+describe('games store refresh', () => {
+  it('tells a lapsed session apart from a server problem', async () => {
+    const store = useGamesStore()
+    api.get.mockRejectedValueOnce(Object.assign(new Error('Not signed in'), { status: 401 }))
+    await store.refresh()
+    expect(store.signedOut).toBe(true)
+    api.get.mockRejectedValueOnce(Object.assign(new Error('Request failed (502)'), { status: 502 }))
+    await store.refresh()
+    expect(store.signedOut).toBe(false)
+    expect(store.error).toBe('Request failed (502)')
+    api.get.mockResolvedValueOnce([])
+    await store.refresh()
+    expect(store.error).toBe('')
+  })
+})
