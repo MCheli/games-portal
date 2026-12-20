@@ -58,6 +58,7 @@ onUnmounted(() => {
         :busy="!!store.busy[g.slug]"
         :now="now"
         @act="(action, hours) => store.act(g.slug, action, hours)"
+        @changed="store.refresh()"
       />
     </div>
   </main>

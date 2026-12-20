@@ -2,6 +2,7 @@
 import { computed, onUnmounted, ref, watch } from 'vue'
 import JoinPanel from '@/components/JoinPanel.vue'
 import LogPanel from '@/components/LogPanel.vue'
+import PeoplePanel from '@/components/PeoplePanel.vue'
 import { describePlan, formatUntil, STATUS_LABELS } from '@/lib/time'
 
 const props = defineProps({
@@ -9,7 +10,7 @@ const props = defineProps({
   busy: { type: Boolean, default: false },
   now: { type: Number, default: () => Date.now() },
 })
-const emit = defineEmits(['act'])
+const emit = defineEmits(['act', 'changed'])
 
 const PRESETS = [
   { label: '6 hours', short: '6h', hours: 6 },
@@ -143,6 +144,15 @@ function turnOffNow() {
         :name="game.display_name"
         :status="game.status"
         @phase="(p) => (livePhase = p)"
+      />
+
+      <PeoplePanel
+        v-if="game.people"
+        :slug="game.slug"
+        :name="game.display_name"
+        :people="game.people"
+        :now="now"
+        @changed="emit('changed')"
       />
 
       <JoinPanel v-if="game.join" :join="game.join" :name="game.display_name" />

@@ -1,5 +1,6 @@
 <script setup>
-import { onMounted, reactive, ref } from 'vue'
+import { nextTick, onMounted, reactive, ref } from 'vue'
+import { useRoute } from 'vue-router'
 import TopBar from '@/components/TopBar.vue'
 import { api } from '@/api/client'
 
@@ -134,7 +135,15 @@ const when = (iso) =>
       })
     : 'never'
 
-onMounted(load)
+const route = useRoute()
+// "All settings for this game" on a card links to /admin#game-<slug>.
+onMounted(async () => {
+  await load()
+  if (route?.hash) {
+    await nextTick()
+    document.getElementById(route.hash.slice(1))?.scrollIntoView({ block: 'start' })
+  }
+})
 
 const input = 'field'
 const label = 'block label-pixel'
@@ -226,8 +235,9 @@ const label = 'block label-pixel'
       <div class="space-y-4">
         <form
           v-for="g in games"
+          :id="`game-${g.slug}`"
           :key="g.slug"
-          class="grid gap-3 panel p-4 sm:grid-cols-2"
+          class="grid scroll-mt-20 gap-3 panel p-4 sm:grid-cols-2"
           @submit.prevent="saveGame(g.slug)"
         >
           <h2 class="pixel text-xs text-white sm:col-span-2">
@@ -266,7 +276,7 @@ const label = 'block label-pixel'
           >
             </label>
             <label :class="label" class="sm:col-span-2"
-              >Who can manage it (emails, one per line)<textarea
+              >Who can run it (emails, one per line)<textarea
                 v-model="drafts[g.slug].managers"
                 rows="4"
                 :class="input"

@@ -42,3 +42,32 @@ export const STATUS_LABELS = {
   stopping: 'Stopping',
   unknown: 'Unknown',
 }
+
+// Mark's site runs on Eastern time; every clock time on it says so.
+export const SITE_TZ = 'America/New_York'
+
+/** "3h ago", "2d ago", "just now", or "in 5m" for a time in the future. */
+export function formatAgo(iso, now = Date.now()) {
+  if (!iso) return ''
+  const diff = (now - new Date(iso).getTime()) / 1000
+  if (Math.abs(diff) < 60) return 'just now'
+  const s = Math.abs(diff)
+  const days = Math.floor(s / 86400)
+  const hours = Math.floor(s / 3600)
+  const minutes = Math.floor(s / 60)
+  const span = days >= 1 ? `${days}d` : hours >= 1 ? `${hours}h` : `${minutes}m`
+  return diff > 0 ? `${span} ago` : `in ${span}`
+}
+
+/** "Dec 19, 7:01 PM EST" in Eastern time. */
+export function formatEastern(iso) {
+  if (!iso) return ''
+  return new Date(iso).toLocaleString('en-US', {
+    timeZone: SITE_TZ,
+    month: 'short',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+    timeZoneName: 'short',
+  })
+}
