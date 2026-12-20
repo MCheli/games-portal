@@ -56,4 +56,15 @@ describe('router', () => {
     await router.push('/investigate?token=abc')
     expect(router.currentRoute.value.name).toBe('home')
   })
+
+  it('names each page in the browser tab', async () => {
+    const { router } = makeRouter({ email: 'boss@example.com', is_super_admin: true })
+    await router.push('/admin')
+    expect(document.title).toBe('Admin · Game servers')
+    await router.push('/')
+    expect(document.title).toBe('Your games · Game servers')
+    await router.push('/privacy')
+    expect(document.title).toBe('Privacy policy · Game servers')
+  })
 })
+

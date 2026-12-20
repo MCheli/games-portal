@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { describePlan, formatAgo, formatDuration, formatEastern } from '@/lib/time'
+import { describePlan, formatAgo, formatDuration, formatEastern, formatUntil } from '@/lib/time'
 
 describe('formatDuration', () => {
   it('formats days, hours and minutes', () => {
@@ -37,5 +37,13 @@ describe('formatAgo and formatEastern', () => {
   it('shows clock times in Eastern, whatever the browser time zone', () => {
     expect(formatEastern('2026-12-20T00:01:00Z')).toBe('Dec 19, 7:01 PM EST')
     expect(formatEastern('2026-07-04T16:30:00Z')).toBe('Jul 4, 12:30 PM EDT')
+  })
+})
+
+describe('formatUntil', () => {
+  const now = Date.parse('2026-12-16T20:00:00Z')
+  it('gives a weekday this week and a date further out, in Eastern time', () => {
+    expect(formatUntil('2026-12-17T02:00:00Z', now)).toBe('Wed, 9:00 PM EST')
+    expect(formatUntil('2026-12-28T02:00:00Z', now)).toBe('Dec 27, 9:00 PM EST')
   })
 })

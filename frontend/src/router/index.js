@@ -6,28 +6,33 @@ export const routes = [
     path: '/login',
     name: 'login',
     component: () => import('@/views/LoginView.vue'),
-    meta: { public: true },
+    meta: { public: true, title: 'Sign in' },
   },
   {
     // Open to everyone, signed in or not (Google's consent screen links here).
     path: '/privacy',
     name: 'privacy',
     component: () => import('@/views/PrivacyView.vue'),
-    meta: { open: true },
+    meta: { open: true, title: 'Privacy policy' },
   },
-  { path: '/', name: 'home', component: () => import('@/views/HomeView.vue') },
+  {
+    path: '/',
+    name: 'home',
+    component: () => import('@/views/HomeView.vue'),
+    meta: { title: 'Your games' },
+  },
   {
     path: '/admin',
     name: 'admin',
     component: () => import('@/views/AdminView.vue'),
-    meta: { admin: true },
+    meta: { admin: true, title: 'Admin' },
   },
   {
     // The "Investigate with an agent" button in a report email (super admins only).
     path: '/investigate',
     name: 'investigate',
     component: () => import('@/views/InvestigateView.vue'),
-    meta: { admin: true },
+    meta: { admin: true, title: 'Investigate a report' },
   },
   { path: '/:pathMatch(.*)*', redirect: '/' },
 ]
@@ -71,7 +76,13 @@ export function installGuards(router) {
     if (to.meta.admin && !session.user.is_super_admin) return { name: 'home' }
     return true
   })
+  // Each page names itself in the tab and in history: "Admin · Game servers".
+  router.afterEach((to) => {
+    document.title = to.meta.title ? `${to.meta.title} · ${SITE_NAME}` : SITE_NAME
+  })
 }
+
+export const SITE_NAME = 'Game servers'
 
 const router = createRouter({ history: createWebHistory(import.meta.env.BASE_URL), routes })
 installGuards(router)

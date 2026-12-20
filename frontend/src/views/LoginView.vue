@@ -10,6 +10,10 @@ const ERRORS = {
   unverified: 'That Google account has no verified email address.',
 }
 const error = computed(() => ERRORS[route.query.error] ?? '')
+// After "Use another account", Google shows its account chooser instead of reusing the last one.
+const signInHref = computed(
+  () => '/api/auth/google/login' + (route.query.choose === '1' ? '?choose=1' : ''),
+)
 
 const TICKER =
   '* ARK: SURVIVAL ASCENDED * MINECRAFT * PICK A GAME * POWER IT ON * PLAY WITH FRIENDS * IT SWITCHES ITSELF OFF WHEN TIME RUNS OUT '
@@ -72,7 +76,7 @@ const STEPS = [
 
         <a
           v-if="session.googleConfigured"
-          href="/api/auth/google/login"
+:href="signInHref"
           class="arcade-btn mt-6 w-full text-xs"
           data-test="google-sign-in"
         >

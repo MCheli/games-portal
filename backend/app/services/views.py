@@ -86,6 +86,8 @@ def game_json(
         "connect_info": game.connect_info,
         "join": join_json(game) if can_manage else None,
         "typical_start_minutes": game.typical_start_minutes,
+        # When the reconciler last scaled it up: how long a start has been going.
+        "started_at": game.last_scaled_up_at.isoformat() if game.last_scaled_up_at else None,
         "desired": desired_json(state, now),
         "status": phase(live),
         "replicas": None if live is None else live.replicas,

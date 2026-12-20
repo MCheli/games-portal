@@ -29,7 +29,9 @@ async def auth_config() -> dict:
 
 
 @router.get("/google/login")
-async def google_login(request: Request):
+async def google_login(request: Request, choose: bool = False):
+    """Off to Google. choose=1 ("Use another account" on the no-games page) asks Google to
+    show its account chooser instead of reusing the account it is signed in with."""
     oauth = oauth_client()
     if oauth is None:
         raise HTTPException(
@@ -37,7 +39,8 @@ async def google_login(request: Request):
             "Google sign-in is not configured (GAMES_GOOGLE_CLIENT_ID / _SECRET).",
         )
     redirect_uri = settings.GOOGLE_REDIRECT_URI or str(request.url_for("google_callback"))
-    return await oauth.google.authorize_redirect(request, redirect_uri)
+    extra = {"prompt": "select_account"} if choose else {}
+    return await oauth.google.authorize_redirect(request, redirect_uri, **extra)
 
 
 def _sign_in_failed(reason: str) -> RedirectResponse:
