@@ -61,6 +61,9 @@ def test_invite_text():
         for ln in lines
     )
     assert "using this address: pal@example.com" in body
+    assert (
+        "pick how long to turn it on for (6 hours, 1 day or 3 days)" in body
+    )  # the card's buttons
 
 
 async def test_new_address_gets_one_invite(client_for, mc, db, sent):
