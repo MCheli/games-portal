@@ -13,14 +13,14 @@
   "dependencies": {
     "@fontsource/press-start-2p": "^5.3.1",
     "@fontsource/vt323": "^5.3.1",
-    "pinia": "^4.1.0",
-    "vue": "^3.5.47",
-    "vue-router": "^5.6.1"
+    "pinia": "^4.1.1",
+    "vue": "^3.5.48",
+    "vue-router": "^5.7.6"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@tailwindcss/vite": "^4.3.5",
-    "@vitejs/plugin-vue": "^6.1.1",
+    "@vitejs/plugin-vue": "^6.1.2",
     "@vitest/eslint-plugin": "^1.6.28",
     "@vue/test-utils": "^2.6.0",
     "eslint": "^10.16.0",
