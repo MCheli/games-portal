@@ -11,7 +11,7 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@fontsource/press-start-2p": "^5.3.1",
+    "@fontsource/press-start-2p": "^6.0.0",
     "@fontsource/vt323": "^5.3.1",
     "pinia": "^4.1.1",
     "vue": "^3.5.48",
