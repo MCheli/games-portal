@@ -193,8 +193,8 @@ importers:
         specifier: ^6.0.0
         version: 6.0.0
       '@fontsource/vt323':
-        specifier: ^5.3.1
-        version: 5.3.1
+        specifier: ^6.0.1
+        version: 6.0.1
       pinia:
         specifier: ^4.1.1
         version: 4.1.1(@vue/devtools-api@8.2.1)(typescript@6.0.3)(vue@3.5.48(typescript@6.0.3))
@@ -321,8 +321,8 @@ packages:
   '@fontsource/press-start-2p@6.0.0':
     resolution: {integrity: sha512-4xZ+lrIyzPSVJQgDDFPBzlDjkdw97XZfw/lEYdX3CXbNYcntlcApcTdNbGLvWa6FPP5EywfxIKR5SxoD40KV+w==}
 
-  '@fontsource/vt323@5.3.1':
-    resolution: {integrity: sha512-UM/neITYKqD6cuuc12as+f0EMMWmBSGkMJJKkqvdknrV/GMccu7fgb/2oxKJbK5N/HV9Euln7FM1X65dPeAH0Q==}
+  '@fontsource/vt323@6.0.1':
+    resolution: {integrity: sha512-wVEohTVUIodupBol6shOeU1nDyWMEI95WCbix+KSvRVIX2kuylCPgp9/zmvWWvyL08HxNRSeCM8Eol1MOyhmYQ==}
 
   '@humanfs/core@0.19.2':
     resolution: {integrity: sha512-UhXNm+CFMWcbChXywFwkmhqjs3PRCmcSa/hfBgLIb7oQ5HNb1wS0icWsGtSAUNgefHeI+eBrA8I1fxmbHsGdvA==}
@@ -1583,7 +1583,7 @@ snapshots:
 
   '@fontsource/press-start-2p@6.0.0': {}
 
-  '@fontsource/vt323@5.3.1': {}
+  '@fontsource/vt323@6.0.1': {}
 
   '@humanfs/core@0.19.2':
     dependencies:
