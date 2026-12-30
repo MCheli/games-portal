@@ -15,7 +15,7 @@ COPY frontend/ ./
 RUN pnpm build
 
 # ---- Stage 2: Python dependencies (build toolchain lives here only) ----
-FROM python:3.11.18-slim@sha256:d53230baf257e695b3d3096b8bfe47bb24ebde171eb74b9d3c5164cf017849cf AS python-deps
+FROM python:3.11.18-slim@sha256:460ebf263e489b10d56154d7e3f4380623a3dbbb28c1c71d49a0a9766864801d AS python-deps
 RUN apt-get update && apt-get install -y --no-install-recommends build-essential \
     && rm -rf /var/lib/apt/lists/*
 # uv.lock pins every library; uv is bind-mounted for this one step so it never lands in a layer.
@@ -32,7 +32,7 @@ RUN --mount=from=ghcr.io/astral-sh/uv:0.13.17@sha256:8378047194bd6f361220fb1a9af
 
 # ---- Stage 3: runtime (no compiler, no curl, no Node) ----
 # Same tag and digest as python-deps; bump them together.
-FROM python:3.11.18-slim@sha256:d53230baf257e695b3d3096b8bfe47bb24ebde171eb74b9d3c5164cf017849cf AS runtime
+FROM python:3.11.18-slim@sha256:460ebf263e489b10d56154d7e3f4380623a3dbbb28c1c71d49a0a9766864801d AS runtime
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PATH=/opt/venv/bin:$PATH
