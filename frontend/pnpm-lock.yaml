@@ -190,8 +190,8 @@ importers:
   .:
     dependencies:
       '@fontsource/press-start-2p':
-        specifier: ^5.3.1
-        version: 5.3.1
+        specifier: ^6.0.0
+        version: 6.0.0
       '@fontsource/vt323':
         specifier: ^5.3.1
         version: 5.3.1
@@ -335,8 +335,8 @@ packages:
       '@noble/hashes':
         optional: true
 
-  '@fontsource/press-start-2p@5.3.1':
-    resolution: {integrity: sha512-dyMnUtvCuQsIDrPk77UkTeqzw2YO+7wsmOJcxaGlf3s1WQ6WDXqVO3SBpkBfZZLvUtegLAKkbRoMyUZK7g+OSA==}
+  '@fontsource/press-start-2p@6.0.0':
+    resolution: {integrity: sha512-4xZ+lrIyzPSVJQgDDFPBzlDjkdw97XZfw/lEYdX3CXbNYcntlcApcTdNbGLvWa6FPP5EywfxIKR5SxoD40KV+w==}
 
   '@fontsource/vt323@5.3.1':
     resolution: {integrity: sha512-UM/neITYKqD6cuuc12as+f0EMMWmBSGkMJJKkqvdknrV/GMccu7fgb/2oxKJbK5N/HV9Euln7FM1X65dPeAH0Q==}
@@ -1683,7 +1683,7 @@ snapshots:
 
   '@exodus/bytes@1.16.0': {}
 
-  '@fontsource/press-start-2p@5.3.1': {}
+  '@fontsource/press-start-2p@6.0.0': {}
 
   '@fontsource/vt323@5.3.1': {}
 
